@@ -51,18 +51,18 @@ def check_int_cycles(k: Any, what: str = "cycles") -> Any:
     raise LoopClosureError(f"{what} must be an integer number of cycles per loop, got {k!r}")
 
 
-def _frac(phase: Any, k: Any, offset: float) -> Any:
+def _frac(phase: Any, k: Any, offset: Any) -> Any:
     return np.mod(np.asarray(phase, dtype=np.float64) * k + offset, 1.0)
 
 
-def osc(phase: Any, k: Any, offset: float = 0.0) -> Any:
+def osc(phase: Any, k: Any, offset: Any = 0.0) -> Any:
     """``sin(2π(kφ + offset))`` with integer ``k`` (scalar or int array)."""
     k = check_int_cycles(k)
     out = np.sin(TWO_PI * _frac(phase, k, offset))
     return float(out) if np.ndim(out) == 0 else out.astype(np.float32)
 
 
-def tri(phase: Any, k: Any, offset: float = 0.0) -> Any:
+def tri(phase: Any, k: Any, offset: Any = 0.0) -> Any:
     """Triangle wave in [-1, 1]; starts at -1 at φ=0 when offset=0."""
     k = check_int_cycles(k)
     f = _frac(phase, k, offset)
@@ -70,7 +70,7 @@ def tri(phase: Any, k: Any, offset: float = 0.0) -> Any:
     return float(out) if np.ndim(out) == 0 else out.astype(np.float32)
 
 
-def saw(phase: Any, k: Any, offset: float = 0.0) -> Any:
+def saw(phase: Any, k: Any, offset: Any = 0.0) -> Any:
     """Sawtooth in [0, 1)."""
     k = check_int_cycles(k)
     out = _frac(phase, k, offset)

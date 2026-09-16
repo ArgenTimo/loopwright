@@ -44,3 +44,15 @@ Consequence: `extend-exclude = ["*.md", "docs", "prompts", "jobs", "examples/**/
 ### D-009 · 2026-09-16 · `Schedule.active` decides activity in integer frames; `P.tri` starts at −1
 Why: float phase arithmetic made a d-frame window active for d+1 frames and let adjacent windows overlap (found by the property tests). Integer frames (`(frame − start) mod N < d`) make the §7.5 no-overlap / min-gap promise exact. `tri` now follows its documented shape (−1 at φ=0, +1 at φ=0.5) so a "breathing" motion starts at rest.
 Consequence: `local_t` is quantized to 1/d steps (it was already effectively so); scene code using `tri` written against the old formula is phase-shifted by half a cycle (none exists yet).
+
+### D-010 · 2026-09-16 · Exact palette colors are exempt from dither
+Why: with a global 4×4 Bayer offset, flat areas painted in adjacent hull-ramp entries speckled (≈0.06 offset vs ≈0.06 ramp step), which the effects contract work exposed on `aperture_frame`. A pixel whose input already lies in the RGB-LUT cell of a palette color (±2/255) now keeps that color; only in-between values (gradients, blends, glows) are dithered. Still position-only and deterministic (I5). Alternative rejected: per-layer "no dither" flags (leaks quantizer concerns into scene code).
+Consequence: cost ≈ +0.5 ms/frame (4.9 ms under load, budget 5); `EXACT` semantics are tied to `LUT_BITS=6`.
+
+### D-011 · 2026-09-16 · Visual-check interpretations (from the M1 checks implementation)
+Why: §12 leaves details open. Decided: V12 is warning-only and "uncalibrated" until `focal_min_contrast` is set; V9 flashes counted per 0.5 s window with sign alternation; V2 (static scan) failing blocks V3+ so unsafe code is never imported (I7), and `np.random.default_rng`, `os`, relative imports are forbidden in scene code; V4 tests only `effects_local` classes present in the built scene; V7 reports "inf" when the median consecutive diff is 0 but the seam differs; V13 details carry per-layer timings.
+Consequence: `reports/check.json` always lists all 14 ids; dependents of a failed prerequisite are `passed=False, value="skipped"`.
+
+### D-012 · 2026-09-16 · Render/export deviations from §7.8 wording
+Why: `pool.imap` with chunksize>1 cannot poll the cancel token, so chunking is done in the parent (lists of frames per task); worker build failures are trapped (Pool would otherwise respawn forever); ffmpeg commands add `-hide_banner -loglevel error -y -f mp4` because output goes to `<name>.part`; `concat_mux` with `-c:v copy` may leak ≤ 2 B-frames past `-t` (duration still within ±1 s); preview labels use `phi=` (Pillow default font has no φ glyph).
+Consequence: every subprocess runs in its own session and is killed as a group; partial outputs never survive a failure.

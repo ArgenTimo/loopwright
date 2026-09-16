@@ -95,6 +95,8 @@ class Palette:
         self.colors_u8: U8 = np.round(self.colors * 255).astype(np.uint8)
         self._index_of: dict[str, int] = seen
         self._lut: NDArray[np.int32] | None = None
+        self._exact_cells: NDArray[np.bool_] | None = None
+        self._offsets: dict[tuple[int, int, float], F32] = {}
         self._lum = luminance(self.colors)
 
     # -- construction --------------------------------------------------------------------
@@ -175,19 +177,47 @@ class Palette:
 
     def quantize(self, rgb: F32, dither_strength: float = 0.35) -> U8:
         """Float RGB (H,W,3) → uint8 palette colors with fixed screen-space Bayer dither."""
-        return self.colors_u8[self.quantize_index(rgb, dither_strength)]
+        idx = self.quantize_index(rgb, dither_strength)
+        out: U8 = np.take(self.colors_u8, idx, axis=0)
+        return out
+
+    @property
+    def exact_cells(self) -> NDArray[np.bool_]:
+        """(LUT_SIZE³,) bool: True for RGB grid cells that contain a palette color exactly."""
+        if self._exact_cells is None:
+            cells = np.zeros(LUT_SIZE**3, dtype=np.bool_)
+            q = np.clip(self.colors * (LUT_SIZE - 1) + 0.5, 0, LUT_SIZE - 1).astype(np.int32)
+            cells[(q[:, 0] * LUT_SIZE + q[:, 1]) * LUT_SIZE + q[:, 2]] = True
+            self._exact_cells = cells
+        return self._exact_cells
+
+    def _dither_offset(self, h: int, w: int, strength: float) -> F32:
+        key = (h, w, round(float(strength), 4))
+        off = self._offsets.get(key)
+        if off is None:
+            tile = np.tile(BAYER4, (h // 4 + 1, w // 4 + 1))[:h, :w]
+            off = (tile * np.float32(DITHER_SPREAD * strength * (LUT_SIZE - 1)))[..., None]
+            off = np.ascontiguousarray(off, dtype=np.float32)
+            self._offsets[key] = off
+        return off
 
     def quantize_index(self, rgb: F32, dither_strength: float = 0.35) -> NDArray[np.int32]:
+        """Palette indices. Pixels whose input already sits on a palette color (same RGB grid
+        cell, i.e. within ±2/255) are never dithered, so flat palette-colored areas stay flat."""
         h, w = rgb.shape[:2]
-        c: F32 = rgb
-        if dither_strength > 0:
-            tile = np.tile(BAYER4, (h // 4 + 1, w // 4 + 1))[:h, :w]
-            c = (
-                rgb + (tile * np.float32(DITHER_SPREAD * float(dither_strength)))[..., None]
-            ).astype(np.float32)
-        q = np.clip(c * (LUT_SIZE - 1) + 0.5, 0, LUT_SIZE - 1).astype(np.int32)
-        flat = (q[..., 0] * LUT_SIZE + q[..., 1]) * LUT_SIZE + q[..., 2]
-        out: NDArray[np.int32] = self.lut[flat]
+        scaled = rgb * np.float32(LUT_SIZE - 1) + np.float32(0.5)
+        q0 = np.clip(scaled, 0, LUT_SIZE - 1).astype(np.int32)
+        flat0 = (q0[..., 0] * LUT_SIZE + q0[..., 1]) * LUT_SIZE + q0[..., 2]
+        idx0: NDArray[np.int32] = self.lut[flat0]
+        if dither_strength <= 0:
+            return idx0
+        q = np.clip(
+            scaled + self._dither_offset(h, w, float(dither_strength)), 0, LUT_SIZE - 1
+        ).astype(np.int32)
+        idx_d: NDArray[np.int32] = self.lut[
+            (q[..., 0] * LUT_SIZE + q[..., 1]) * LUT_SIZE + q[..., 2]
+        ]
+        out: NDArray[np.int32] = np.where(self.exact_cells[flat0], idx0, idx_d)
         return out
 
     def is_palette_only(self, rgb_u8: U8) -> bool:

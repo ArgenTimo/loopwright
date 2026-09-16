@@ -1,0 +1,48 @@
+{
+  "spec_version": "1",
+  "slug": "orbital-observatory-night-shift",
+  "purpose": "focus",
+  "concept": "The quiet observation deck of an orbital station during night shift. A huge planet turns slowly beyond the viewport while console lights blink softly in the dark.",
+  "viewpoint": "orbital station viewport",
+  "setting": "low planetary orbit",
+  "time_of_day": "station night",
+  "weather": null,
+  "mood": ["quiet", "vast", "focused"],
+  "duration_hours": 8,
+  "seed": 48213,
+  "render": {"base_w": 480, "base_h": 270, "scale": 8, "fps": 12, "loop_seconds": 120, "dither_strength": 0.3},
+  "aperture": {"shape": "rounded_rect", "bbox": [52, 18, 452, 214], "corner_radius": 18},
+  "palette": {
+    "name": "night-shift",
+    "ramps": {
+      "void":         ["#070812", "#0d1024", "#161b3a"],
+      "star":         ["#5a6394", "#a9b4de", "#eef0ff"],
+      "planet_night": ["#0e1a2e", "#18304a", "#23496a"],
+      "planet_day":   ["#2f6f8f", "#4f9fb0", "#8fd0c8", "#e2f1d8"],
+      "city":         ["#c9803a", "#f3c26b", "#fff1c0"],
+      "hull":         ["#0a0b12", "#15172a", "#25283f", "#3b3f5c"],
+      "led":          ["#1f3b2e", "#3fbf7f", "#b8ffd8"]
+    }
+  },
+  "layers_plan": [
+    {"name": "space", "stack": "EXTERIOR_FAR", "effect": "sky_gradient", "role": "static", "note": "void ramp"},
+    {"name": "stars", "stack": "EXTERIOR_FAR", "effect": "starfield", "role": "micro", "note": "twinkle 5 cycles"},
+    {"name": "planet", "stack": "EXTERIOR_MID", "effect": "celestial_body", "role": "primary", "note": "rotation 1 cycle, city lights on night side"},
+    {"name": "satellite", "stack": "EXTERIOR_MID", "effect": "moving_silhouette", "role": "secondary", "note": "one pass per loop"},
+    {"name": "viewport", "stack": "INTERIOR", "effect": "aperture_frame", "role": "static", "note": "rivets"},
+    {"name": "console", "stack": "INTERIOR", "effect": "interior_silhouettes", "role": "static", "note": "console edge bottom"},
+    {"name": "leds", "stack": "INTERIOR", "effect": "indicator_leds", "role": "secondary", "note": "blink cycles 3,4,6,8"},
+    {"name": "planet_glow", "stack": "INTERIOR", "effect": "light_spill", "role": "micro", "note": "from planet"},
+    {"name": "vignette", "stack": "POST", "effect": "vignette", "role": "static", "note": "0.3"}
+  ],
+  "audio": {
+    "target_lufs": -17.0,
+    "layers": [
+      {"name": "air", "kind": "bed", "description": "filtered brown noise life-support air"},
+      {"name": "hull_hum", "kind": "texture", "description": "granular low machine hum"},
+      {"name": "relay_clicks", "kind": "events", "description": "rare soft mechanical relay clicks"}
+    ]
+  },
+  "dedup_text": "purpose=focus; viewpoint=orbital station viewport; setting=low planetary orbit; primary_motion=slow planet rotation; weather=none; time=station night; soundscape=life support hum and rare relay clicks",
+  "publish": null
+}

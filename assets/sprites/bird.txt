@@ -1,0 +1,5 @@
+# key: . = transparent ; a = hull:1
+# distant bird, 7x3
+a.....a
+.aa.aa.
+...a...

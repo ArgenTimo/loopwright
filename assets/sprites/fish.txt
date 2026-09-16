@@ -1,0 +1,7 @@
+# key: . = transparent ; a = hull:1
+# small fish, 9x5, facing right
+....aa...
+a.aaaaaa.
+aaaaaaaaa
+a.aaaaaa.
+....aa...

@@ -8,7 +8,7 @@ from pathlib import Path
 from types import ModuleType
 
 from loopwright.engine.compositor import Scene, setup_items
-from loopwright.engine.ctx import ApertureMask, SceneCtx
+from loopwright.engine.ctx import ApertureMask, SceneCtx, stable_hash
 from loopwright.engine.layer import SceneItem
 from loopwright.engine.palette import Palette
 from loopwright.engine.sprite import SpriteBank
@@ -39,19 +39,45 @@ def make_scene_ctx(spec: SceneSpec, sprites_dir: Path | None = None) -> SceneCtx
 
 
 def import_scene_module(scene_dir: Path, module: str = "scene") -> ModuleType:
-    """Import ``<scene_dir>/<module>.py`` under a unique name; ``effects_local`` importable."""
+    """Import ``<scene_dir>/<module>.py`` under a unique per-directory name.
+
+    ``effects_local`` (if present next to it) is loaded under a unique name too and exposed to
+    the scene module as ``effects_local`` so two jobs in one process never share it.
+    """
     scene_dir = Path(scene_dir).resolve()
-    if str(scene_dir) not in sys.path:
-        sys.path.insert(0, str(scene_dir))
+    importlib.invalidate_caches()
+    tag = f"{stable_hash(str(scene_dir)) & 0xFFFFFFFF:08x}"
+    local_path = scene_dir / "effects_local.py"
+    local_mod: ModuleType | None = None
+    if local_path.is_file() and module != "effects_local":
+        local_mod = _load_file(local_path, f"lw_scene_{tag}_effects_local")
     path = scene_dir / f"{module}.py"
     if not path.is_file():
         raise FileNotFoundError(path)
-    key = f"lw_scene_{abs(hash(str(scene_dir))) & 0xFFFFFFFF:x}_{module}"
+    saved = sys.modules.get("effects_local")
+    try:
+        if local_mod is not None:
+            sys.modules["effects_local"] = local_mod
+        mod = _load_file(path, f"lw_scene_{tag}_{module}")
+    finally:
+        if saved is not None:
+            sys.modules["effects_local"] = saved
+        else:
+            sys.modules.pop("effects_local", None)
+    return mod
+
+
+def _load_file(path: Path, key: str) -> ModuleType:
     spec_ = importlib.util.spec_from_file_location(key, path)
     assert spec_ is not None and spec_.loader is not None
     mod = importlib.util.module_from_spec(spec_)
     sys.modules[key] = mod
-    spec_.loader.exec_module(mod)
+    old_bc = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True  # never litter jobs/<id>/scene/__pycache__
+    try:
+        spec_.loader.exec_module(mod)
+    finally:
+        sys.dont_write_bytecode = old_bc
     return mod
 
 

@@ -40,3 +40,7 @@ Consequence: scene code is imported by file path in every worker (spawn); `effec
 ### D-008 · 2026-09-16 · ruff excludes Markdown and prompts
 Why: ruff ≥ 0.16 formats fenced Python in `*.md`, which silently rewrote the spec's illustrative code blocks. Alternative rejected: keeping docs formatter-clean (the blocks are prose, not code).
 Consequence: `extend-exclude = ["*.md", "docs", "prompts", "jobs", "examples/**/scene"]` in pyproject; never run `ruff format` on docs.
+
+### D-009 · 2026-09-16 · `Schedule.active` decides activity in integer frames; `P.tri` starts at −1
+Why: float phase arithmetic made a d-frame window active for d+1 frames and let adjacent windows overlap (found by the property tests). Integer frames (`(frame − start) mod N < d`) make the §7.5 no-overlap / min-gap promise exact. `tri` now follows its documented shape (−1 at φ=0, +1 at φ=0.5) so a "breathing" motion starts at rest.
+Consequence: `local_t` is quantized to 1/d steps (it was already effectively so); scene code using `tri` written against the old formula is phase-shifted by half a cycle (none exists yet).

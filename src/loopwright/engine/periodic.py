@@ -66,7 +66,7 @@ def tri(phase: Any, k: Any, offset: float = 0.0) -> Any:
     """Triangle wave in [-1, 1]; starts at -1 at φ=0 when offset=0."""
     k = check_int_cycles(k)
     f = _frac(phase, k, offset)
-    out = 4.0 * np.abs(f - 0.5) - 1.0
+    out = 1.0 - 4.0 * np.abs(f - 0.5)
     return float(out) if np.ndim(out) == 0 else out.astype(np.float32)
 
 
@@ -217,13 +217,18 @@ class Schedule:
     n: int
 
     def active(self, fc: FrameCtx) -> list[tuple[int, float]]:
-        """``[(event_idx, local_t)]`` for windows containing ``fc``; local_t in [0, 1)."""
-        ph = fc.phase % 1.0
+        """``[(event_idx, local_t)]`` for windows containing ``fc``; local_t in [0, 1).
+
+        Decided in integer frames (never float phase) so a window of ``d`` frames is active for
+        exactly ``d`` frames and adjacent windows never overlap.
+        """
+        frame = round((fc.phase % 1.0) * self.n) % self.n
         out: list[tuple[int, float]] = []
         for i, s in enumerate(self.starts):
-            lt = ((ph - s) % 1.0) / self.duration
-            if lt < 1.0:
-                out.append((i, float(lt)))
+            start = round(s * self.n)
+            k = (frame - start) % self.n
+            if k < self.duration_frames:
+                out.append((i, k / self.duration_frames))
         return out
 
     def window_frames(self, i: int) -> tuple[int, int]:

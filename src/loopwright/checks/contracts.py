@@ -52,8 +52,14 @@ class CheckResult:
 
 def check_shape(item: SceneItem, sc: SceneCtx) -> CheckResult:
     fc = sc.frame(0)
-    out = _out(item, fc)
-    want = (sc.h, sc.w, 3) if isinstance(item, PostEffect) else (sc.h, sc.w, 4)
+    if isinstance(item, PostEffect):
+        base = np.full((fc.h, fc.w, 3), 0.5, dtype=np.float32)
+        raw = item.apply(fc, base)
+        want = (sc.h, sc.w, 3)
+    else:
+        raw = item.draw(fc)
+        want = (sc.h, sc.w, 4)
+    out = np.asarray(raw)
     ok = out.shape == want and out.dtype == np.float32
     finite = bool(np.isfinite(out).all())
     in_range = bool((out >= -1e-6).all() and (out <= 1 + 1e-6).all())

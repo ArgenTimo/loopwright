@@ -59,13 +59,16 @@ DoD: All library tests green; golden scene passes all visual checks; `docs/EFFEC
 - [ ] slice: V8 motion band / V12 threshold calibration
 Known issues:
 
-## M1 — Engine core        status: not started
+## M1 — Engine core        status: in progress
 DoD: Hand-written 3-layer scene renders a 120 s 4K loop; V5–V7, V10 pass; budgets met.
-- [ ] slice: ctx, layers, stacks, aperture, compositor, palette + quantizer
-- [ ] slice: periodic primitives + property tests, sprites
-- [ ] slice: parallel render, ffmpeg export, preview artifacts
-- [ ] slice: effects sky_gradient, starfield, aperture_frame; visual checks V5–V7, V10
-Known issues:
+- [x] slice: ctx (FrameCtx/SceneCtx/stable_hash/make_rng), aperture masks (all 6 shapes), stacks/blends, Layer/PostEffect, palette + OKLab LUT quantizer with 4×4 Bayer (3.4 ms/frame @480×270), compositor, effect registry base (Effect/PostFx, IntCycles/DivisorFrames/RampName/BBox), SceneSpec schema, scene loader, SceneSource, checks/contracts helpers — committed
+- [x] slice: periodic primitives (osc/tri/saw/scroll/step/smooth_loop_noise/loop_noise_field/schedule/divisors), sprites + SpriteBank + blit — committed
+- [ ] slice: parallel render (spawn pool), ffmpeg export (loop clip, concat mux, ffprobe), preview artifacts — subagent in flight (owns engine/render.py, export.py, preview.py)
+- [ ] slice: visual checks V1–V14 + reports schema + static AST scan — subagent in flight (owns checks/visual.py, static.py, report.py, schema/reports.py)
+- [ ] slice: effects sky_gradient, starfield, aperture_frame + generic contract tests + effects doc — subagent in flight (owns effects/sky.py, stars.py, aperture.py, doc.py)
+- [ ] slice: core unit/property tests — subagent in flight (tests/engine/*, tests/schema/test_spec.py, tests/checks/test_contracts.py)
+- [ ] integrate: CLI already wired (preview/check/effects list|doc/spec validate); run `lw effects doc`; DoD render of a hand-written 3-layer 120 s 4K loop + budgets; full gate
+Known issues: session restarts kill in-flight subagents and their uncommitted work is lost — commit each slice as soon as it is green.
 
 ## M0 — Skeleton        status: done (2026-09-16)
 DoD: `lw status` works; fast tier green.

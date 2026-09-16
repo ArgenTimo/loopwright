@@ -24,3 +24,19 @@ Consequence: `lw render <job> [--hours]` and `POST /api/jobs/{id}/render {hours}
 ### D-004 · 2026-09-16 · Job id uses a provisional slug from the prompt; the spec slug is stored separately
 Why: §11.2 names workspaces `<YYYYMMDD>-<slug>-<4hex>` but the slug is only known after SPEC. The workspace must exist before SPEC (input.json, llm/ logs). Alternative rejected: renaming the directory after SPEC (breaks resumability and logs referencing the path).
 Consequence: `jobs.id` keeps the prompt-derived slug; `jobs.slug` is overwritten with `spec.slug` at the end of SPEC and is what `lw status`, the registry and the UI display.
+
+### D-005 · 2026-09-16 · `P.smooth_loop_noise` coefficients derive from the key alone, not from the scene seed
+Why: the documented signature `smooth_loop_noise(phase, seed_key, harmonics, rolloff)` has no SceneCtx, and a hidden global seed would violate I3. Coefficients come from `make_rng(0, "smooth_loop_noise:<key>")` and are cached per (key, harmonics, rolloff). Alternative rejected: requiring `sc` (changes the documented API) or a module-level "current seed" (global state).
+Consequence: two scenes using the same key get the same curve; authors wanting per-seed variation include `sc.seed` in the key. Documented in SCENE_AUTHORING §5 at the M2 doc sync.
+
+### D-006 · 2026-09-16 · Ordered dither amplitude = 0.20 × dither_strength in sRGB units
+Why: with ramp steps of ~0.1–0.2 in value, a full-strength Bayer offset of ±0.1 lets neighbouring ramp entries interleave in gradients without spraying noise on flat areas at the default 0.35. Alternative rejected: amplitude relative to local ramp spacing (needs per-pixel ramp knowledge; the quantizer is palette-global).
+Consequence: `DITHER_SPREAD` is a single constant in `engine/palette.py`; revisit after the golden scene critique in M2 if gradients band or shimmer.
+
+### D-007 · 2026-09-16 · Effect classes are their own factories; `SceneSource` is the cross-process scene description
+Why: `get_effect(name)` returns the registered class (callable as `cls(name=..., stack=..., **params)`), matching the documented `E("starfield")(name=..., ...)` call form with no wrapper. Render workers and determinism checks rebuild scenes from a picklable `SceneSource` (job dir or `module:factory` + spec JSON) so no layer object ever crosses a process boundary.
+Consequence: scene code is imported by file path in every worker (spawn); `effects_local` resolves because the scene dir is put on `sys.path` in `import_scene_module`.
+
+### D-008 · 2026-09-16 · ruff excludes Markdown and prompts
+Why: ruff ≥ 0.16 formats fenced Python in `*.md`, which silently rewrote the spec's illustrative code blocks. Alternative rejected: keeping docs formatter-clean (the blocks are prose, not code).
+Consequence: `extend-exclude = ["*.md", "docs", "prompts", "jobs", "examples/**/scene"]` in pyproject; never run `ruff format` on docs.

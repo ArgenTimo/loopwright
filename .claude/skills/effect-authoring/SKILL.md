@@ -20,14 +20,23 @@ description: Checklist and template for adding or changing a Loopwright library 
 
 ## Template
 ```python
-@register_effect(name="fog_band", stacks={Stack.EXTERIOR_MID, Stack.EXTERIOR_NEAR},
-                 tags={"weather", "fog"}, summary="Periodic drifting fog band from a looped noise field.")
+@register_effect(
+    name="fog_band",
+    stacks={Stack.EXTERIOR_MID, Stack.EXTERIOR_NEAR},
+    tags={"weather", "fog"},
+    summary="Periodic drifting fog band from a looped noise field.",
+)
 class FogBand(Layer):
     class Params(EffectParams):
-        y_range: tuple[int, int] = Field((150, 230), description="Top and bottom row of the band, base px.")
+        y_range: tuple[int, int] = Field(
+            (150, 230), description="Top and bottom row of the band, base px."
+        )
         density: confloat(ge=0, le=1) = Field(0.5, description="Max opacity inside the band.")
         drift_cycles: IntCycles = Field(1, description="Horizontal drift cycles per loop.")
-        ramp: RampName = Field("fog", description="Palette ramp; brighter entries used for denser fog.")
+        ramp: RampName = Field(
+            "fog", description="Palette ramp; brighter entries used for denser fog."
+        )
+
     EXAMPLES = [{"density": 0.35, "drift_cycles": 1}, {"y_range": (60, 120), "drift_cycles": 2}]
 
     def setup(self, sc: SceneCtx) -> None:
@@ -35,17 +44,18 @@ class FogBand(Layer):
         self.field = P.loop_noise_field(sc, self.name, grid=(34, 60), t_slices=48, octaves=3)
         self.buf = np.zeros((sc.h, sc.w, 4), np.float32)
         y0, y1 = p.y_range
-        prof = np.zeros(sc.h, np.float32); prof[y0:y1] = np.sin(np.linspace(0, np.pi, y1 - y0))
+        prof = np.zeros(sc.h, np.float32)
+        prof[y0:y1] = np.sin(np.linspace(0, np.pi, y1 - y0))
         self.vprof = prof[:, None]
         self.cols = sc.palette.ramp(p.ramp)
 
     def draw(self, fc: FrameCtx) -> np.ndarray:
         p = self.params
         dx = P.scroll(fc.phase, fc.w, p.drift_cycles)
-        n = self.field.sample(fc, scale=1.0, offset_px=(dx, 0))            # (H,W) in [0,1]
+        n = self.field.sample(fc, scale=1.0, offset_px=(dx, 0))  # (H,W) in [0,1]
         a = np.clip(n * self.vprof * p.density, 0, 1)
         idx = np.minimum((a * len(self.cols)).astype(np.int32), len(self.cols) - 1)
-        self.buf[..., :3] = self.cols[idx]                                    # ramp entries, no interpolation
+        self.buf[..., :3] = self.cols[idx]  # ramp entries, no interpolation
         self.buf[..., 3] = a
         return self.buf
 ```

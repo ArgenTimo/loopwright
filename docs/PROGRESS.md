@@ -67,11 +67,13 @@ DoD: Hand-written 3-layer scene renders a 120 s 4K loop; V5–V7, V10 pass; budg
 - [ ] slice: effects sky_gradient, starfield, aperture_frame; visual checks V5–V7, V10
 Known issues:
 
-## M0 — Skeleton        status: in progress
+## M0 — Skeleton        status: done (2026-09-16)
 DoD: `lw status` works; fast tier green.
-- [x] spec extended with UI (§21, CANCELLED, `lw ui`, M8) — this session
-- [ ] pyproject (uv), package layout per ARCHITECTURE §5, ruff + mypy + pytest config with markers
-- [ ] config loader (`loopwright.toml`), logging, SQLite init
-- [ ] typer CLI stubs for §15 commands
-- [ ] `docs/DECISIONS.md` first entries (tooling choices, environment)
-Known issues:
+- [x] spec extended with UI (§21, CANCELLED, `lw ui`, M8)
+- [x] pyproject (uv, hatchling), package layout per ARCHITECTURE §5, ruff + mypy (strict on engine/audio/schema) + pytest markers, Makefile `ci`
+- [x] config loader (`loopwright.toml` → pydantic `Config`), `paths.py` root discovery (`LW_ROOT` / walk-up), logging, SQLite (`jobs`, `events`, `registry`, `quota`, `assets_pending`, `meta`, WAL)
+- [x] typer CLI with all §15 commands (stubs exit 1 naming their milestone); `lw new --run-until none`, `lw status [job] [--json]`, `lw --version` work
+- [x] `docs/DECISIONS.md` D-001…D-004
+Gate: ruff ok · mypy ok (3 files) · pytest 12 passed (fast tier 0.4 s)
+Evidence: `uv run lw status` → "no jobs yet — try: ..."; `uv run lw new "..." --run-until none` → created <id> (CREATED)
+Known issues: none

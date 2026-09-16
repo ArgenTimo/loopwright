@@ -1,0 +1,95 @@
+[project]
+name = "loopwright"
+version = "0.1.0"
+description = "Prompt → long seamlessly looping pixel-art ambience video with a non-repeating soundscape, rendered by code."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = { text = "MIT" }
+dependencies = [
+    "numpy>=2.0",
+    "scipy>=1.13",
+    "pydantic>=2.7",
+    "typer>=0.12",
+    "jinja2>=3.1",
+    "pillow>=10.3",
+    "soundfile>=0.12",
+    "pyloudnorm>=0.1.1",
+    "fastapi>=0.111",
+    "uvicorn>=0.30",
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+dedup = ["sentence-transformers>=3.0"]
+youtube = ["google-api-python-client>=2.130", "google-auth-oauthlib>=1.2", "google-auth-httplib2>=0.2"]
+
+[project.scripts]
+lw = "loopwright.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.2",
+    "pytest-timeout>=2.3",
+    "hypothesis>=6.100",
+    "ruff>=0.5",
+    "mypy>=1.10",
+    "psutil>=5.9",
+    "scipy-stubs>=1.14; python_version >= '3.12'",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/loopwright"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+extend-exclude = ["jobs", "examples/**/scene", "*.md", "docs", "prompts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "C4", "SIM", "RUF", "N", "PL", "NPY", "PTH"]
+ignore = [
+    "PLR0913", "PLR2004", "PLR0912", "PLR0915", "PLR0911", "PLW2901", "PLC0415",
+    "RUF012", "SIM108", "B008", "N806", "N803", "RUF001", "RUF002", "RUF003", "E501",
+    "PLR0917", "N818", "PLW0603",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["PLR", "B", "NPY002", "N", "S", "PTH"]
+"src/loopwright/cli.py" = ["PLR"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.mypy]
+python_version = "3.12"
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+plugins = ["pydantic.mypy"]
+mypy_path = "src"
+packages = ["loopwright.engine", "loopwright.audio", "loopwright.schema"]
+
+[[tool.mypy.overrides]]
+module = ["loopwright.engine.*", "loopwright.audio.*", "loopwright.schema.*"]
+strict = true
+
+[[tool.mypy.overrides]]
+module = ["soundfile", "pyloudnorm", "scipy.*", "PIL.*", "psutil"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers -ra"
+markers = [
+    "slow: renders, long audio, end-to-end pipeline (milestone close)",
+    "golden: golden image regression",
+    "perf: performance budgets",
+    "external: real claude CLI / YouTube / Freesound; needs LW_EXTERNAL=1",
+]
+timeout = 900
+filterwarnings = ["error::DeprecationWarning:loopwright.*"]

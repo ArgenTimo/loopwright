@@ -20,3 +20,7 @@ Consequence: render worker default stays 8 (H4) but the machine has 16 cores; di
 ### D-003 · 2026-09-16 · Render duration is a render-time parameter (1/3/8/10 h), independent of spec.duration_hours
 Why: the UI Save-video popover and the M8 acceptance need a 1 h render; `SceneSpec.duration_hours` stays `3|8|10` (it drives metadata/title). Alternative rejected: adding 1 to the spec literal (would let the spec_writer pick a 1 h video).
 Consequence: `lw render <job> [--hours]` and `POST /api/jobs/{id}/render {hours}` store the override in `flags.render_hours`; metadata lint uses the actual rendered hours for the title duration check.
+
+### D-004 · 2026-09-16 · Job id uses a provisional slug from the prompt; the spec slug is stored separately
+Why: §11.2 names workspaces `<YYYYMMDD>-<slug>-<4hex>` but the slug is only known after SPEC. The workspace must exist before SPEC (input.json, llm/ logs). Alternative rejected: renaming the directory after SPEC (breaks resumability and logs referencing the path).
+Consequence: `jobs.id` keeps the prompt-derived slug; `jobs.slug` is overwritten with `spec.slug` at the end of SPEC and is what `lw status`, the registry and the UI display.

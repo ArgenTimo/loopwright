@@ -1,0 +1,47 @@
+# Loopwright runtime configuration (ARCHITECTURE §16). Every key has a default in
+# src/loopwright/config.py; this file only needs the values you want to change.
+
+[llm]
+model = "opus"                 # CLI model alias or full id
+max_concurrency = 1
+timeout_s = 2400
+
+[render]
+workers = 8
+default_fps = 12
+default_loop_seconds = 120
+draw_budget_ms = 120
+
+[audio]
+sr = 48000
+block_s = 10
+target_lufs = { sleep = -21.0, focus = -17.0, relax = -17.0 }
+true_peak_dbtp = -1.5
+
+[checks]
+seam_ratio_max = 1.5
+motion_band = { sleep = [0.0, 0.0], focus = [0.0, 0.0], relax = [0.0, 0.0] }   # CALIBRATED in M2 (see DECISIONS.md)
+photosens_pixel_frac = 0.05
+critic_max_rounds = 3
+
+[dedup]
+model = "sentence-transformers/all-MiniLM-L6-v2"
+reject = 0.85
+review = 0.75
+
+[freesound]
+api_key_env = "FREESOUND_API_KEY"
+
+[publish]
+cadence_days = 2
+time_utc = "14:00"
+category_id = "10"
+contains_synthetic_media = false     # HUMAN DECISION — review YouTube policy before first upload
+daily_quota_units = 9000
+production_note = "Scene procedurally generated with code; soundscape built from procedural synthesis and CC0 field recordings."
+
+[lint]
+banned_terms = []
+
+[ui]
+port = 8765

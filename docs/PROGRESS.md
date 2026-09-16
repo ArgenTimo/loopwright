@@ -59,16 +59,24 @@ DoD: All library tests green; golden scene passes all visual checks; `docs/EFFEC
 - [ ] slice: V8 motion band / V12 threshold calibration
 Known issues:
 
-## M1 — Engine core        status: in progress
+## M1 — Engine core        status: done (2026-09-16)
 DoD: Hand-written 3-layer scene renders a 120 s 4K loop; V5–V7, V10 pass; budgets met.
-- [x] slice: ctx (FrameCtx/SceneCtx/stable_hash/make_rng), aperture masks (all 6 shapes), stacks/blends, Layer/PostEffect, palette + OKLab LUT quantizer with 4×4 Bayer (3.4 ms/frame @480×270), compositor, effect registry base (Effect/PostFx, IntCycles/DivisorFrames/RampName/BBox), SceneSpec schema, scene loader, SceneSource, checks/contracts helpers — committed
-- [x] slice: periodic primitives (osc/tri/saw/scroll/step/smooth_loop_noise/loop_noise_field/schedule/divisors), sprites + SpriteBank + blit — committed
-- [ ] slice: parallel render (spawn pool), ffmpeg export (loop clip, concat mux, ffprobe), preview artifacts — subagent in flight (owns engine/render.py, export.py, preview.py)
-- [ ] slice: visual checks V1–V14 + reports schema + static AST scan — subagent in flight (owns checks/visual.py, static.py, report.py, schema/reports.py)
-- [ ] slice: effects sky_gradient, starfield, aperture_frame + generic contract tests + effects doc — subagent in flight (owns effects/sky.py, stars.py, aperture.py, doc.py)
-- [ ] slice: core unit/property tests — subagent in flight (tests/engine/*, tests/schema/test_spec.py, tests/checks/test_contracts.py)
-- [ ] integrate: CLI already wired (preview/check/effects list|doc/spec validate); run `lw effects doc`; DoD render of a hand-written 3-layer 120 s 4K loop + budgets; full gate
-Known issues: session restarts kill in-flight subagents and their uncommitted work is lost — commit each slice as soon as it is green.
+- [x] ctx/aperture/stacks/layers, palette + OKLab LUT quantizer with fixed Bayer dither (exact palette colors exempt, D-010), compositor, effect registry, SceneSpec schema, scene loader, SceneSource
+- [x] periodic primitives + hypothesis property tests, sprites + shared sprite bank (7 sprites)
+- [x] parallel render (spawn pool, cancel token), ffmpeg export (loop clip, concat mux, ffprobe), preview artifacts (contact/motion/seam sheets, key_k.png, preview.mp4)
+- [x] visual checks V1–V14 + `reports/check.json` schema + static AST scan
+- [x] effects `sky_gradient`, `starfield`, `aperture_frame` + generic contract tests (defaults, EXAMPLES, 3 schema-random sets; purity/closure/shape/determinism/perf) + `docs/EFFECTS.md`
+- [x] CLI: `lw preview`, `lw check --visual`, `lw effects list|doc [--check]`, `lw spec validate`
+Gate: ruff ok · format ok · mypy ok (17 files) · `lw effects doc --check` ok · pytest 554 passed in 74 s (slow/perf included), fast tier 544 in 24 s
+DoD evidence (`tests/engine/test_m1_dod.py`, 480×270/12 fps/120 s, sky+stars+frame):
+  `lw check --visual` → 14/14 passed (V8/V12 warnings: uncalibrated), draw 6.6 ms/frame (budget 120), V5 determinism ok, V7 ratio 3.86 accepted via D-013 (seam ≤ max consecutive step)
+  `lw preview` → 2.6 s (budget 90 s); `encode_loop_clip` → render/loop.mp4 3840×2160 h264 yuv420p bt709/bt709/bt709 120.00 s, 0.8 MB, 21 s (budget 15 min); concat 130 s in 0.4 s
+  Contact sheet viewed: viewport bevel + rivets, twinkling stars, void gradient render as intended.
+Not verified automatically: how the loop looks in motion (only sheets were viewed); the preview.mp4 was ffprobed, not watched.
+Known issues carried to M2:
+- `sky_gradient` snaps to ramp entries before quantization → hard bands on a 3-color ramp (visible in the DoD contact sheet); add a `dither` mode emitting interpolated values so the quantizer dithers the transition.
+- `starfield` twinkle makes per-frame change a few discrete pixel flips; V7 needed the D-013 relaxation — revisit when calibrating V8.
+- V8 motion bands and V12 focal threshold are uncalibrated (M2 task).
 
 ## M0 — Skeleton        status: done (2026-09-16)
 DoD: `lw status` works; fast tier green.

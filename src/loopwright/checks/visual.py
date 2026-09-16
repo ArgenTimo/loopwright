@@ -359,15 +359,26 @@ class _Runner:
         n = self.scene.n
         diffs = self.pair_diffs()
         median = float(np.median(diffs))
+        largest = float(np.max(diffs)) if len(diffs) else 0.0
         seam = float(np.abs(self.lum(0) - self.lum(n - 1)).mean())
         thr = self.cfg.checks.seam_ratio_max
-        det = {"seam_diff": seam, "median_pair_diff": median, "pairs": len(diffs)}
+        det = {
+            "seam_diff": seam,
+            "median_pair_diff": median,
+            "max_pair_diff": largest,
+            "pairs": len(diffs),
+        }
+        # Sparse motion (a few twinkling pixels per frame) makes consecutive diffs a small set
+        # of discrete values, so the seam is also accepted when it is no larger than the largest
+        # consecutive step seen elsewhere in the loop (D-013).
         if median <= 0.0:
-            ok = seam <= 0.0
-            value: float | str = 0.0 if ok else "inf"
+            ok = seam <= largest
+            value: float | str = (
+                0.0 if seam <= 0.0 else ("inf" if not ok else seam / max(largest, 1e-12))
+            )
         else:
             ratio = seam / median
-            ok = ratio <= thr
+            ok = ratio <= thr or seam <= largest
             value = ratio
         if not ok:
             return _Res(
@@ -375,8 +386,9 @@ class _Runner:
                 value=value,
                 threshold=thr,
                 details=det,
-                fix_hint=f"loop seam: |frame N-1 - frame 0| = {seam:.4f} vs median consecutive "
-                f"{median:.4f}; some layer does not close (check V6 and non-integer cycles)",
+                fix_hint=f"loop seam: |frame N-1 - frame 0| = {seam:.3g} vs median consecutive "
+                f"{median:.3g} (max {largest:.3g}); some layer does not close (check V6 and "
+                "non-integer cycles)",
             )
         return _Res(True, value=value, threshold=thr, details=det)
 

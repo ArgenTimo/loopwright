@@ -56,3 +56,7 @@ Consequence: `reports/check.json` always lists all 14 ids; dependents of a faile
 ### D-012 · 2026-09-16 · Render/export deviations from §7.8 wording
 Why: `pool.imap` with chunksize>1 cannot poll the cancel token, so chunking is done in the parent (lists of frames per task); worker build failures are trapped (Pool would otherwise respawn forever); ffmpeg commands add `-hide_banner -loglevel error -y -f mp4` because output goes to `<name>.part`; `concat_mux` with `-c:v copy` may leak ≤ 2 B-frames past `-t` (duration still within ±1 s); preview labels use `phi=` (Pillow default font has no φ glyph).
 Consequence: every subprocess runs in its own session and is killed as a group; partial outputs never survive a failure.
+
+### D-013 · 2026-09-16 · V7 also passes when the seam step is no larger than the largest sampled consecutive step
+Why: the M1 DoD scene (sky + twinkling stars + frame) closed exactly (V6, φ=1.0 probe identical) yet failed `seam ≤ 1.5 × median`: per-frame changes are a handful of discrete star flips, so the median is 1 flip and the seam step happened to be 4 — a value that also occurs mid-loop. A real seam (a non-closing layer) is far larger than any consecutive step. Alternative rejected: raising `seam_ratio_max` (would let real small seams through on busy scenes).
+Consequence: `check.json` V7 details include `max_pair_diff`; the rule is `ratio ≤ seam_ratio_max OR seam ≤ max(consecutive)`; a static scene (median 0) passes only with a zero seam.

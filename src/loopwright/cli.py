@@ -48,6 +48,23 @@ def _db():
     return Database()
 
 
+def _job_dir(ref: str) -> Path:
+    """Resolve a job reference (id, id prefix, slug, or a directory path) to a workspace dir."""
+    from loopwright.paths import get_paths
+
+    p = Path(ref)
+    if p.is_dir() and (p / "spec.json").is_file():
+        return p.resolve()
+    paths = get_paths()
+    if (paths.jobs / ref).is_dir():
+        return paths.jobs / ref
+    job = _db().find_job(ref)
+    if job is None:
+        typer.echo(f"unknown job: {ref}", err=True)
+        raise typer.Exit(2)
+    return paths.job_dir(job.id)
+
+
 def _resolve_job(db: Any, ref: str) -> Any:
     job = db.find_job(ref)
     if job is None:
@@ -154,15 +171,61 @@ def stop(job: str, as_json: JSON_OPT = False) -> None:
 
 
 @app.command()
-def preview(job: str, as_json: JSON_OPT = False) -> None:
-    """Render preview artifacts (contact, motion, seam sheets, preview.mp4)."""
-    _not_implemented("M1")
+def preview(
+    job: str,
+    no_video: Annotated[bool, typer.Option("--no-video", help="Skip preview.mp4")] = False,
+    as_json: JSON_OPT = False,
+) -> None:
+    """Render preview artifacts (contact, motion, seam sheets, preview.mp4) into <job>/preview/."""
+    from loopwright.config import load_config
+    from loopwright.engine.preview import make_previews
+
+    job_dir = _job_dir(job)
+    cfg = load_config()
+    out = make_previews(job_dir, workers=cfg.render.workers, with_video=not no_video)
+    _emit(
+        {k: str(v) for k, v in out.items()}, as_json, "\n".join(f"{k}: {v}" for k, v in out.items())
+    )
 
 
 @app.command()
 def check(job: str, visual: bool = False, audio: bool = False, as_json: JSON_OPT = False) -> None:
-    """Run visual (§12) and/or audio (§8.5) checks."""
-    _not_implemented("M1")
+    """Run visual (§12) and/or audio (§8.5) checks; exit 3 on failure."""
+    from loopwright.config import load_config
+
+    job_dir = _job_dir(job)
+    cfg = load_config()
+    if not visual and not audio:
+        visual = True
+    reports: dict[str, Any] = {}
+    ok = True
+    if visual:
+        from loopwright.checks.visual import run_visual_checks
+
+        rep = run_visual_checks(job_dir, cfg)
+        reports["visual"] = rep.model_dump(mode="json")
+        ok = ok and rep.passed
+    if audio:
+        try:
+            from loopwright.checks.audio import run_audio_checks
+        except ImportError:
+            _not_implemented("M3")
+            return
+        arep = run_audio_checks(job_dir, cfg)
+        reports["audio"] = arep.model_dump(mode="json")
+        ok = ok and arep.passed
+    if as_json:
+        _emit(reports, True)
+    else:
+        for kind, rep in reports.items():
+            typer.echo(f"[{kind}] {'PASS' if rep['passed'] else 'FAIL'}")
+            for c in rep["checks"]:
+                mark = "ok  " if c["passed"] else ("warn" if c.get("warning") else "FAIL")
+                line = f"  {mark} {c['id']:<4} {c['name']:<22} value={c.get('value')!s:<12} threshold={c.get('threshold')!s}"
+                typer.echo(line)
+                if not c["passed"] and c.get("fix_hint"):
+                    typer.echo(f"       hint: {c['fix_hint']}")
+    raise typer.Exit(0 if ok else 3)
 
 
 @app.command()
@@ -217,13 +280,35 @@ def ui(port: int | None = None, open_browser: bool = False) -> None:
 @effects_app.command("list")
 def effects_list(as_json: JSON_OPT = False) -> None:
     """List registered effects (with full param schemas under --json)."""
-    _not_implemented("M1")
+    from loopwright.effects.doc import effects_json, effects_table
+
+    if as_json:
+        _emit(effects_json(), True)
+    else:
+        typer.echo(effects_table())
 
 
 @effects_app.command("doc")
-def effects_doc() -> None:
+def effects_doc(
+    check_only: Annotated[
+        bool, typer.Option("--check", help="Exit 1 if docs/EFFECTS.md is stale")
+    ] = False,
+) -> None:
     """Regenerate docs/EFFECTS.md from the registry."""
-    _not_implemented("M1")
+    from loopwright.effects.doc import render_effects_md
+    from loopwright.paths import get_paths
+
+    path = get_paths().docs / "EFFECTS.md"
+    md = render_effects_md()
+    if check_only:
+        if not path.is_file() or path.read_text() != md:
+            typer.echo(f"{path} is stale; run: lw effects doc", err=True)
+            raise typer.Exit(1)
+        typer.echo("docs/EFFECTS.md up to date")
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(md)
+    typer.echo(f"wrote {path}")
 
 
 @effects_app.command("promote")
@@ -267,8 +352,23 @@ def registry_add_external(dedup_text: str) -> None:
 # ---------------------------------------------------------------------------------------- spec
 @spec_app.command("validate")
 def spec_validate(path: Path, as_json: JSON_OPT = False) -> None:
-    """Validate a SceneSpec JSON file; prints all errors at once."""
-    _not_implemented("M1")
+    """Validate a SceneSpec JSON file; prints all errors at once (exit 2 on failure)."""
+    from loopwright.schema.spec import validate_spec_file
+
+    spec, errors = validate_spec_file(path)
+    if as_json:
+        _emit(
+            {"valid": spec is not None, "errors": errors, "slug": spec.slug if spec else None}, True
+        )
+    elif spec is None:
+        typer.echo(f"{path}: {len(errors)} error(s)")
+        for e in errors:
+            typer.echo(f"  - {e}")
+    else:
+        typer.echo(
+            f"{path}: valid (slug={spec.slug}, N={spec.n}, {spec.render.base_w}x{spec.render.base_h})"
+        )
+    raise typer.Exit(0 if spec is not None else 2)
 
 
 def main() -> None:

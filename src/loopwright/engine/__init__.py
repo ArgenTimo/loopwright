@@ -1,6 +1,6 @@
 """Loopwright rendering engine (ARCHITECTURE §7)."""
 
-from loopwright.engine.compositor import Scene, blend_onto, setup_items
+from loopwright.engine.compositor import Scene, blend_onto, setup_items, sibling
 from loopwright.engine.ctx import ApertureMask, FrameCtx, SceneCtx, make_rng, stable_hash
 from loopwright.engine.layer import RGB, RGBA, Layer, PostEffect, SceneItem
 from loopwright.engine.palette import Palette
@@ -27,5 +27,6 @@ __all__ = [
     "blit",
     "make_rng",
     "setup_items",
+    "sibling",
     "stable_hash",
 ]

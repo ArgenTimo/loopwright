@@ -22,6 +22,7 @@ class Layer(ABC):
     stack: Stack
     blend: Blend = Blend.NORMAL
     opacity: float = 1.0
+    _siblings: dict[str, Layer | PostEffect]
 
     def __init__(
         self,
@@ -50,6 +51,7 @@ class PostEffect(ABC):
 
     name: str
     stack: Literal[Stack.POST] = Stack.POST
+    _siblings: dict[str, Layer | PostEffect]
 
     def __init__(self, name: str) -> None:
         self.name = name

@@ -74,6 +74,12 @@ class EffectMixin:
                     f"available: {', '.join(sc.palette.ramp_names)}"
                 )
 
+    def sibling(self, name: str) -> Any:
+        """Another item of the scene by name (valid from ``setup`` on); read-only use."""
+        from loopwright.engine.compositor import sibling
+
+        return sibling(self, name)  # type: ignore[arg-type]
+
     def _check_divisor(self, sc: SceneCtx, *fields: str) -> None:
         for f in fields:
             v = getattr(self.params, f, None)

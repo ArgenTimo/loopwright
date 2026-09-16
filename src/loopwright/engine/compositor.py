@@ -97,7 +97,32 @@ class Scene:
 
 
 def setup_items(items: list[SceneItem], sc: SceneCtx) -> None:
+    """Run ``setup`` on every item in build order.
+
+    Before setup, each item receives ``_siblings`` (name → item) so effects that reference
+    another layer by name (``point_lights.attach_to``, ``light_spill.source_layer``) can resolve
+    it; resolved siblings are only ever *read* (``draw`` stays pure).
+    """
+    by_name: dict[str, SceneItem] = {}
+    for it in items:
+        if it.name in by_name:
+            raise ValueError(f"duplicate layer name {it.name!r}")
+        by_name[it.name] = it
     for it in items:
         if isinstance(it, Layer) and it.stack == Stack.POST:
             raise ValueError(f"layer {it.name!r} cannot be in Stack.POST; use a PostEffect")
+        it._siblings = by_name
+    for it in items:
         it.setup(sc)
+
+
+def sibling(item: SceneItem, name: str) -> SceneItem:
+    """Look up another item of the same scene by name (available from ``setup`` onwards)."""
+    sibs: dict[str, SceneItem] = getattr(item, "_siblings", {})
+    try:
+        return sibs[name]
+    except KeyError:
+        raise KeyError(
+            f"{item.name!r}: no layer named {name!r} in this scene; "
+            f"available: {', '.join(sibs) or '(none)'}"
+        ) from None

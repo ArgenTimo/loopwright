@@ -1,0 +1,50 @@
+{
+  "count": 3,
+  "next": null,
+  "results": [
+    {
+      "id": 900001,
+      "name": "relay_click_a.wav",
+      "tags": ["click", "relay", "mechanical", "switch", "field-recording"],
+      "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+      "duration": 0.42,
+      "previews": {
+        "preview-hq-mp3": "https://cdn.example.invalid/previews/900001_hq.mp3",
+        "preview-hq-ogg": "https://cdn.example.invalid/previews/900001_hq.ogg",
+        "preview-lq-mp3": "https://cdn.example.invalid/previews/900001_lq.mp3",
+        "preview-lq-ogg": "https://cdn.example.invalid/previews/900001_lq.ogg"
+      },
+      "username": "fixture_author_one",
+      "url": "https://freesound.org/people/fixture_author_one/sounds/900001/"
+    },
+    {
+      "id": 900002,
+      "name": "relay_click_b.wav",
+      "tags": ["click", "relay", "electrical"],
+      "license": "http://creativecommons.org/licenses/by/4.0/",
+      "duration": 0.55,
+      "previews": {
+        "preview-hq-mp3": "https://cdn.example.invalid/previews/900002_hq.mp3",
+        "preview-hq-ogg": "https://cdn.example.invalid/previews/900002_hq.ogg",
+        "preview-lq-mp3": "https://cdn.example.invalid/previews/900002_lq.mp3",
+        "preview-lq-ogg": "https://cdn.example.invalid/previews/900002_lq.ogg"
+      },
+      "username": "fixture_author_two",
+      "url": "https://freesound.org/people/fixture_author_two/sounds/900002/"
+    },
+    {
+      "id": 900003,
+      "name": "switch_toggle.flac",
+      "tags": ["switch", "toggle", "click"],
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "duration": 1.8,
+      "previews": {
+        "preview-hq-mp3": "https://cdn.example.invalid/previews/900003_hq.mp3",
+        "preview-lq-mp3": "https://cdn.example.invalid/previews/900003_lq.mp3"
+      },
+      "username": "fixture_author_three",
+      "url": "https://freesound.org/people/fixture_author_three/sounds/900003/"
+    }
+  ],
+  "previous": null
+}

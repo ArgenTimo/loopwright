@@ -84,3 +84,15 @@ Consequence: the planet reads as pixel art rather than a shaded render; `bands >
 ### D-019 · 2026-09-16 · Vignette auto-reduces its step count so every band is ≥ 8 px; light_spill samples 24 px inside the aperture edge
 Why: thin vignette bands quantize into visible rings; narrow spill sampling ignores the actual light near the opening. Both are constants (`MIN_BAND_PX`, `SAMPLE_PX`) rather than params to keep the authoring surface small.
 Consequence: at 320×180 with large `radius` the vignette may collapse to a single band; the golden call (480×270, strength 0.3) keeps 4.
+
+### D-020 · 2026-09-16 · Planet city lights are clustered, 2×1 bright / 1 px dim, never the ramp's lightest entry
+Why: uniform 1-px lights read as a speckle cloud along the terminator (critic G2-1). `celestial_body` now picks `city_clusters` (default 40) area-uniform land centres and spreads `city_count` lights around them with `city_spread` texels; the brightest 30 % are 2×1 in the second-lightest city entry, the rest 1 px one entry darker; lights fade out where the surface normal's z < 0.25. Default 40 clusters because only ~5 % of the surface is visible night at once (10 gave mostly empty frames).
+Consequence: ~19 % of the golden loop shows no city lights when a sea passes through the visible night sliver — accepted as natural.
+
+### D-021 · 2026-09-16 · `light_spill` is directional, sampled once at φ=0, and paints exact ramp entries at alpha 1
+Why: the fractional-alpha SCREEN spill was invisible and pushed every hull pixel around the opening off the palette grid, dithering the whole bezel (critic G2-2/G2-3). The spill now samples the source layer's brightness per angular sector (24) at setup, and draws stepped rings as solid ramp colors (spill ramp or lighter hull entries) where intensity ≥ one ramp step. Static by design → no flicker; `pulse_cycles` optionally moves the ring index by ±1.
+Consequence: the spill overwrites bevel rings and rivets inside its lit wedge (reads as lit bevel); list `light_spill` before `interior_silhouettes`/`indicator_leds` so props are drawn on top. SCENE_AUTHORING §14 golden call updated to NORMAL blend + `ramp="spill"`.
+
+### D-022 · 2026-09-16 · Vignette bands snap to exact palette colors
+Why: multiplying flat hull colors by 0.7–0.93 moved them off the palette grid and re-enabled dither on the whole outer frame. Darkened bands now take the nearest palette color (no dither); the untouched centre keeps float values so gradients still dither. Zero strength is an identity.
+Consequence: on some palettes a darkened hull entry snaps to a near-black of a different ramp (e.g. `void[2]`), giving a faint hue shift in the corners; add a darker hull entry to the palette if that shows.

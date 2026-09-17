@@ -55,12 +55,9 @@ Known issues:
 ## M2 — Effect library v1 + golden scene        status: in progress
 DoD: All library tests green; golden scene passes all visual checks; `docs/EFFECTS.md` generated; V8/V12 calibrated (method in DECISIONS.md).
 - [x] engine: sibling lookup for cross-layer refs (`point_lights.attach_to`, `light_spill.source_layer`, `water_surface.reflect_layers`)
-- [ ] effects E1 celestial_body, silhouette_band, point_lights, moving_silhouette — subagent in flight
-- [ ] effects E2 particles, rain_streaks, glass_droplets, glass_reflection, fog_band — subagent in flight
-- [ ] effects E3 water_surface, caustics, light_shafts, sky_gradient dither mode — subagent in flight
-- [ ] effects E4 interior_silhouettes, indicator_leds, light_spill, camera_sway, vignette, bloom_lite — subagent in flight
+- [x] all 21 library effects registered with contract tests (defaults, EXAMPLES, schema-random sets; purity/closure/shape/determinism/perf), persisted `cost_ms` (`effects/_costs.json`), `docs/EFFECTS.md` regenerated
 - [x] golden scene spec.json (examples/orbital_observatory, validated) + golden image test scaffold (tests/golden, `--update-golden`)
-- [ ] golden scene scene.py + render-critic iterations until overall ≥ 8; store goldens
+- [ ] golden scene scene.py + render-critic iterations until overall ≥ 8; store goldens — rounds: G1 overall 6 → G2 overall 7 → G3 pending (fixes: planet illumination param + darker/warmer day ramp, clustered city lights, directional palette-exact light_spill, palette-snapping vignette, console preset, rivet_size)
 - [ ] V8 motion band + V12 focal threshold calibration (method + numbers in DECISIONS.md)
 - [ ] docs sync: EFFECTS.md regenerated, SCENE_AUTHORING §5/§14 vs real param names (api-contract-sync)
 Known issues:

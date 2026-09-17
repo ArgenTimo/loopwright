@@ -510,6 +510,14 @@ class LightSpill(Effect):
             40, ge=1, le=200, description="Distance from the aperture edge where the spill ends."
         )
         steps: int = Field(4, ge=1, le=8, description="Number of stepped intensity rings.")
+        inner_px: int = Field(
+            0,
+            ge=0,
+            le=64,
+            description="Skip this many px just outside the opening (set it to the "
+            "aperture_frame thickness so the bevel keeps its rings and the spill lands on the "
+            "hull wall and props behind it).",
+        )
         sectors: int = Field(
             24,
             ge=4,
@@ -546,10 +554,11 @@ class LightSpill(Effect):
         steps = int(p.steps)
         n_sec = int(p.sectors)
         cx, cy = sc.aperture.center
-        dist = distance_outside(mask, fall)
-        band = (dist >= 1) & (dist <= fall)
+        skip = int(p.inner_px)
+        dist = distance_outside(mask, fall + skip)
+        band = (dist >= 1 + skip) & (dist <= fall + skip)
         self.band_ys, self.band_xs = np.nonzero(band)
-        ring = ((dist[band] - 1) * steps // fall).astype(np.float32)  # 0 = next to the opening
+        ring = ((dist[band] - 1 - skip) * steps // fall).astype(np.float32)  # 0 = innermost
         band_sec = _sector_of(self.band_ys, self.band_xs, cx, cy, n_sec)
 
         # sampling pixels: inside the aperture, within SAMPLE_PX of its edge, by sector

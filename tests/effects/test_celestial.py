@@ -138,12 +138,13 @@ def test_city_lights_only_on_the_night_side_and_exact_ramp_entries(sc: SceneCtx)
     item = build_effect(sc, EFFECT, CITY)
     f0 = _busiest_frame(sc, item)
     shown = 0
-    for f in (f0, (f0 + sc.n // 4) % sc.n, (f0 + sc.n // 2) % sc.n):
+    for k in range(8):
+        f = (f0 + k * sc.n // 8) % sc.n
         out = item.draw(sc.frame(f))
         ys, xs = np.nonzero(_city_mask(sc, out))
         assert (xs < 160).all()  # lit from the right: cities only left of the terminator
         assert not _city_mask(sc, out, 2).any()  # lightest entry never used (sparkle)
-        if ys.size >= 10:
+        if ys.size >= 6:
             shown += 1
             assert _city_mask(sc, out, 1).any() and _city_mask(sc, out, 0).any()
     assert shown >= 2
@@ -206,7 +207,7 @@ def test_city_lights_fade_before_the_limb(sc: SceneCtx) -> None:
     ys, xs = np.nonzero(_city_mask(sc, item.draw(sc.frame(_busiest_frame(sc, item)))))
     assert ys.size >= 40
     r = np.hypot(xs - 160, ys - 90)
-    assert r.max() < 50 * np.sqrt(1 - 0.25**2) + 1.5  # nothing at the very limb
+    assert r.max() < 50 * np.sqrt(1 - 0.35**2) + 1.5  # nothing at the very limb
 
 
 def test_atmosphere_rim_on_lit_limb_only(sc: SceneCtx) -> None:

@@ -189,7 +189,15 @@ def preview(
 
 
 @app.command()
-def check(job: str, visual: bool = False, audio: bool = False, as_json: JSON_OPT = False) -> None:
+def check(
+    job: str,
+    visual: bool = False,
+    audio: bool = False,
+    seconds: Annotated[
+        int, typer.Option(help="Audio sample length for --audio (default 600)")
+    ] = 600,
+    as_json: JSON_OPT = False,
+) -> None:
     """Run visual (§12) and/or audio (§8.5) checks; exit 3 on failure."""
     from loopwright.config import load_config
 
@@ -211,7 +219,7 @@ def check(job: str, visual: bool = False, audio: bool = False, as_json: JSON_OPT
         except ImportError:
             _not_implemented("M3")
             return
-        arep = run_audio_checks(job_dir, cfg)
+        arep = run_audio_checks(job_dir, cfg, seconds=seconds)
         reports["audio"] = arep.model_dump(mode="json")
         ok = ok and arep.passed
     if as_json:
@@ -320,20 +328,56 @@ def effects_promote(job: str, class_name: str) -> None:
 # -------------------------------------------------------------------------------------- assets
 @assets_app.command("search")
 def assets_search(text: str, as_json: JSON_OPT = False) -> None:
-    """Local asset search."""
-    _not_implemented("M3")
+    """Local asset search (built-in procedural assets + fetched CC0 recordings)."""
+    from loopwright.audio.assets import AssetLibrary
+
+    hits = AssetLibrary().search(text)
+    if as_json:
+        _emit([h.to_dict() for h in hits], True)
+        return
+    if not hits:
+        typer.echo('no assets match; try other words or: lw assets fetch "<query>" --tags a,b')
+        return
+    for h in hits:
+        typer.echo(f"{h.id:<28} {h.duration_s:6.1f}s  {h.status:<8} {','.join(h.tags)}")
 
 
 @assets_app.command("fetch")
 def assets_fetch(query: str, tags: str = "", limit: int = 10, as_json: JSON_OPT = False) -> None:
-    """Fetch CC0 sounds from Freesound into the library (pending approval)."""
-    _not_implemented("M3")
+    """Fetch CC0 sounds from Freesound into the library (they start as pending)."""
+    import os
+
+    from loopwright.audio.assets import AssetLibrary
+    from loopwright.audio.freesound import FreesoundClient, fetch_into_library
+    from loopwright.config import load_config
+    from loopwright.errors import LoopwrightError
+
+    cfg = load_config()
+    key = os.environ.get(cfg.freesound.api_key_env)
+    if not key:
+        typer.echo(f"{cfg.freesound.api_key_env} is not set; cannot fetch from Freesound", err=True)
+        raise typer.Exit(2)
+    tag_list = [t.strip() for t in tags.split(",") if t.strip()]
+    try:
+        added = fetch_into_library(AssetLibrary(), FreesoundClient(key), query, tag_list, limit)
+    except LoopwrightError as exc:
+        typer.echo(f"fetch failed: {exc}", err=True)
+        raise typer.Exit(exc.exit_code) from None
+    _emit(
+        [a.to_dict() for a in added],
+        as_json,
+        "\n".join(f"{a.id} (pending) {a.duration_s:.1f}s" for a in added) or "nothing fetched",
+    )
 
 
 @assets_app.command("approve")
 def assets_approve(asset_id: str) -> None:
-    """Approve a pending fetched asset."""
-    _not_implemented("M3")
+    """Approve a pending fetched asset (human action before final render)."""
+    from loopwright.audio.assets import AssetLibrary
+
+    lib = AssetLibrary()
+    lib.approve(asset_id)
+    typer.echo(f"approved {asset_id}")
 
 
 # ------------------------------------------------------------------------------------ registry

@@ -43,14 +43,16 @@ DoD: `lw new "..." --run-until approval` completes end-to-end on 3 different pro
 - [ ] acceptance: 3 prompts end to end with real CLI, each role exercised at least once
 Known issues:
 
-## M3 — Audio engine        status: not started
+## M3 — Audio engine        status: in progress
 DoD: 8 h golden audio renders streaming < 1 GB RSS; all §8.5 checks pass.
-- [ ] slice: AudioCtx, sources, filters, Bed, Mix, streaming FLAC writer
-- [ ] slice: GranularTexture, EventTrack, RhythmTrack, asset library + manifest
-- [ ] slice: mastering (calibration, limiter) + audio QC
-- [ ] slice: Freesound fetch (recorded fixtures + fake; real only if key)
-- [ ] slice: golden scene audio.py
-Known issues:
+- [x] core contracts: AudioCtx, Source/Filter/Modulator/Track/Mix (audio/ctx.py, base.py) — committed
+- [ ] A: SynthNoise/SynthDrone/SynthImpulses, LowPass/HighPass/BandPass/Shelf/SlowLFO/Reverb, Bed, streaming FLAC render, MasterChain + calibration + ffmpeg ebur128 verify — subagent in flight
+- [ ] B: AssetLibrary + manifest, procedural built-in assets (no Freesound key → procedural only), Freesound client with fake/fixtures, GranularTexture/EventTrack/RhythmTrack — subagent in flight
+- [ ] C: audio QC A1–A10 + `run_audio_checks` + reports/audio_qc.json — subagent in flight
+- [x] CLI wiring: `lw check --audio [--seconds]`, `lw assets search|fetch|approve`
+- [ ] golden scene audio.py (three tiers, procedural only) + audio QC pass; SCENE_AUTHORING §7 sync
+- [ ] DoD evidence: 8 h render streaming with RSS measurement; §8.5 on the full file
+Known issues: FREESOUND_API_KEY absent → real fetch marked external/untested (degradation per run brief §5).
 
 ## M2 — Effect library v1 + golden scene        status: done (2026-09-17)
 DoD: All library tests green; golden scene passes all visual checks; `docs/EFFECTS.md` generated; V8/V12 calibrated (method in DECISIONS.md).

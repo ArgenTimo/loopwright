@@ -36,6 +36,8 @@ TEX_WOBBLE = 0.35  # continuous part of the albedo (irregular boundaries), in ra
 TEX_CONTRAST_NIGHT = 0.5  # albedo influence inside the twilight band
 LAND_FRACTION = 0.45
 CITY_MIN_NIGHT = 0.06  # cities show where lambert < -CITY_MIN_NIGHT
+CITY_MIN_NZ = 0.25  # ... and where the surface faces the viewer (no popping at the limb)
+CITY_MAX_TRIES = 8  # resampling rounds when gaussian cluster samples land off 'land'
 RING_INNER, RING_OUTER, RING_TILT = 1.35, 2.0, 0.28
 TEX_MAX_W = 1024
 
@@ -85,11 +87,38 @@ class CelestialBody(Effect):
         )
         city_lights: bool = Field(
             False,
-            description="Sparse 1 px lights on the night side, only on 'land' texels, rotating "
-            "with the surface.",
+            description="Night-side city lights: city_count 1–2 px lights gathered into "
+            "city_clusters gaussian clusters on 'land' texels, rotating with the surface; "
+            "they fade out before the limb (only drawn where the surface faces the viewer).",
         )
         city_ramp: RampName = Field(
-            "city", description="Ramp for city lights (its two lightest entries are used)."
+            "city",
+            description="Ramp for city lights: bright (2 px) lights use the second-lightest "
+            "entry, dim (1 px) lights the entry below it; the lightest entry is never used "
+            "(it reads as sparkle).",
+        )
+        city_clusters: int = Field(
+            40,
+            ge=1,
+            le=256,
+            description="Number of city cluster centres (random land texels, area-uniform) over "
+            "the whole surface; the lights are scattered around them so they read as "
+            "distant cities rather than a speckle cloud. Only ~5 % of the surface is "
+            "visible night at once, so ~2–4 clusters show at a time with the default.",
+        )
+        city_spread: float = Field(
+            2.5,
+            ge=0.5,
+            le=20.0,
+            description="Gaussian spread (sigma) of the lights around their cluster centre, in "
+            "surface texels (~1 px near the disk centre); larger = looser, wider clusters.",
+        )
+        city_bright_fraction: float = Field(
+            0.3,
+            ge=0.0,
+            le=1.0,
+            description="Fraction of the lights drawn as bright 2×1 px lights; the rest are dim "
+            "1 px lights.",
         )
         illumination: float = Field(
             0.65,
@@ -103,7 +132,8 @@ class CelestialBody(Effect):
             ge=0,
             le=5000,
             description="Total number of city lights over the whole surface (roughly a quarter "
-            "is visible on the night side at any time).",
+            "is visible on the night side at any time). Lights that land on the same texel "
+            "merge, so tight clusters hold fewer distinct lights than requested.",
         )
         rings: bool = Field(
             False,
@@ -138,6 +168,9 @@ class CelestialBody(Effect):
             "ramp_night": "planet_night",
             "city_lights": True,
             "city_ramp": "city",
+            "city_count": 900,
+            "city_clusters": 48,
+            "city_spread": 3.0,
             "atmosphere_rim": True,
         },
         {"center": (90, 60), "radius": 24, "rotation_cycles": 2, "terminator_angle_deg": 150},
@@ -219,25 +252,26 @@ class CelestialBody(Effect):
                 ),
             ]
 
-        # ---- city lights: random land texels, projected each frame
+        # ---- city lights: clustered land texels, projected each frame
         rng = sc.rng(self.name)
         self.city_n = 0
         if p.city_lights and p.city_count > 0:
             cityr = sc.palette.ramp(p.city_ramp)
-            land_r, land_c = np.nonzero(self.land)
-            n = min(int(p.city_count), land_r.size)
+            cr, cc = self._city_texels(
+                rng, int(p.city_count), int(p.city_clusters), float(p.city_spread), th, tw
+            )
+            n = int(cr.size)
             if n > 0:
-                pick = rng.choice(land_r.size, size=n, replace=False)
-                cr, cc = land_r[pick], land_c[pick]
                 self.city_col = cc.astype(np.int64)
                 lat = ((cr + 0.5) / th - 0.5) * np.pi
                 self.city_ny = np.sin(lat).astype(np.float32)
                 self.city_cos = np.cos(lat).astype(np.float32)
-                bright = rng.random(n) < 0.5
-                self.city_rgb = np.where(
-                    bright[:, None], cityr[-1], cityr[-2 if len(cityr) > 1 else -1]
-                )
-                self.city_rgb = self.city_rgb.astype(np.float32)
+                n_bright = round(n * float(p.city_bright_fraction))
+                self.city_bright = np.zeros(n, dtype=bool)
+                self.city_bright[rng.permutation(n)[:n_bright]] = True
+                bi = max(len(cityr) - 2, 0)  # second-lightest: never the sparkly top entry
+                self.city_rgb_bright = np.asarray(cityr[bi], dtype=np.float32)
+                self.city_rgb_dim = np.asarray(cityr[max(bi - 1, 0)], dtype=np.float32)
                 self.city_n = n
         self.cx, self.cy, self.R = cx, cy, R
 
@@ -265,6 +299,38 @@ class CelestialBody(Effect):
         self.tex_w = 64
         self.rim_idx = []
         self.buf = np.zeros((sc.h, sc.w, 4), dtype=np.float32)
+
+    def _city_texels(
+        self, rng: np.random.Generator, count: int, clusters: int, spread: float, th: int, tw: int
+    ) -> tuple[I64, I64]:
+        """``(rows, cols)`` of up to ``count`` distinct land texels, gaussian-scattered
+        (sigma ``spread`` texels) around ``clusters`` random land texels. Longitude wraps;
+        samples off 'land' or off the texture are rejected and redrawn (bounded rounds)."""
+        land_r, land_c = np.nonzero(self.land)
+        empty = np.zeros(0, dtype=np.int64)
+        if land_r.size == 0 or count <= 0:
+            return empty, empty
+        k = min(clusters, land_r.size)
+        # area-uniform over the sphere: equirectangular rows near the poles are over-sampled
+        wgt = np.cos(((land_r + 0.5) / th - 0.5) * np.pi) + 1e-3
+        pick = rng.choice(land_r.size, size=k, replace=False, p=wgt / wgt.sum())
+        cen_r, cen_c = land_r[pick].astype(np.float64), land_c[pick].astype(np.float64)
+        keys: list[I64] = []
+        got = 0
+        for _ in range(CITY_MAX_TRIES):
+            m = max(64, 2 * (count - got))
+            ci = rng.integers(0, k, size=m)
+            r = np.rint(cen_r[ci] + rng.normal(0.0, spread, m)).astype(np.int64)
+            c = np.rint(cen_c[ci] + rng.normal(0.0, spread, m)).astype(np.int64) % tw
+            ok = (r >= 0) & (r < th)
+            r, c = r[ok], c[ok]
+            ok = self.land[r, c]
+            keys.append(r[ok] * tw + c[ok])
+            got += int(ok.sum())
+            if got >= count:
+                break
+        uniq = np.unique(np.concatenate(keys))[:count]  # merge lights on the same texel
+        return uniq // tw, uniq % tw
 
     def _texture(self, sc: SceneCtx, tw: int, th: int, scale: float, bands: int) -> F32:
         """(th, tw) float32 albedo in ramp steps: 1 on land (or a light band) + a small
@@ -324,13 +390,21 @@ class CelestialBody(Effect):
             nx = self.city_cos * np.sin(lon)
             nz = self.city_cos * np.cos(lon)
             lam = nx * self.light[0] + self.city_ny * self.light[1] + nz * self.light[2]
-            vis = (nz > 0.05) & (lam < -CITY_MIN_NIGHT)
+            vis = (nz > CITY_MIN_NZ) & (lam < -CITY_MIN_NIGHT)
             x = P.step(self.cx + self.R * nx[vis])
             y = P.step(self.cy + self.R * self.city_ny[vis])
-            ok = (x >= 0) & (x < fc.w) & (y >= 0) & (y < fc.h)
-            x, y = x[ok], y[ok]
-            buf[y, x, :3] = self.city_rgb[vis][ok]
-            buf[y, x, 3] = 1.0
+            b = self.city_bright[vis]
+            # dim 1 px lights first, then bright 2×1 px lights (x and x+1) so a bright light
+            # is never partly overwritten by a dim neighbour
+            for xs_, ys_, rgb in (
+                (x[~b], y[~b], self.city_rgb_dim),
+                (np.concatenate([x[b], x[b] + 1]), np.tile(y[b], 2), self.city_rgb_bright),
+            ):
+                ddx, ddy = xs_ - self.cx, ys_ - self.cy
+                ok = (xs_ >= 0) & (xs_ < fc.w) & (ys_ >= 0) & (ys_ < fc.h)
+                ok &= ddx * ddx + ddy * ddy <= self.R * self.R  # stay on the disk
+                buf[ys_[ok], xs_[ok], :3] = rgb
+                buf[ys_[ok], xs_[ok], 3] = 1.0
 
         if self.ring_y.size:
             buf[self.ring_y, self.ring_x, :3] = self.ring_rgb

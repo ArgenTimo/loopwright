@@ -60,15 +60,15 @@
             "stack": "INTERIOR"
           },
           {
+            "name": "planet_glow",
+            "stack": "INTERIOR"
+          },
+          {
             "name": "console",
             "stack": "INTERIOR"
           },
           {
             "name": "leds",
-            "stack": "INTERIOR"
-          },
-          {
-            "name": "planet_glow",
             "stack": "INTERIOR"
           }
         ],
@@ -77,7 +77,7 @@
         ]
       },
       "fix_hint": null,
-      "duration_s": 0.1922
+      "duration_s": 0.1979
     },
     {
       "id": "V4",
@@ -104,7 +104,7 @@
         "processes": 2
       },
       "fix_hint": null,
-      "duration_s": 1.2681
+      "duration_s": 1.2198
     },
     {
       "id": "V6",
@@ -120,73 +120,73 @@
           "planet": 0,
           "satellite": 0,
           "viewport": 0,
+          "planet_glow": 0,
           "console": 0,
           "leds": 0,
-          "planet_glow": 0,
           "vignette": 0
         }
       },
       "fix_hint": null,
-      "duration_s": 0.3014
+      "duration_s": 0.2954
     },
     {
       "id": "V7",
       "name": "seam",
       "passed": true,
       "warning": false,
-      "value": 1.2487617140387626,
+      "value": 0.9631632787238295,
       "threshold": 1.5,
       "details": {
-        "seam_diff": 0.00016318992129527032,
-        "median_pair_diff": 0.00013068139378447086,
-        "max_pair_diff": 0.0005693732528015971,
+        "seam_diff": 0.00013536906044464558,
+        "median_pair_diff": 0.00014054632629267871,
+        "max_pair_diff": 0.0007219694089144468,
         "pairs": 64
       },
       "fix_hint": null,
-      "duration_s": 3.5401
+      "duration_s": 2.3603
     },
     {
       "id": "V8",
       "name": "motion calm",
       "passed": true,
       "warning": true,
-      "value": 0.00016460213987201655,
+      "value": 0.0002056870373330355,
       "threshold": "uncalibrated",
       "details": {
         "purpose": "focus",
         "pairs": 64,
-        "max_pair_diff": 0.0005693732528015971
+        "max_pair_diff": 0.0007219694089144468
       },
       "fix_hint": null,
-      "duration_s": 0.0047
+      "duration_s": 0.0045
     },
     {
       "id": "V9",
       "name": "photosensitivity",
       "passed": true,
       "warning": false,
-      "value": 0.0006635802469135803,
+      "value": 0.0010416666666666667,
       "threshold": 0.05,
       "details": {
-        "max_pixel_frac": 0.0006635802469135803,
-        "max_pixel_frac_frame": 545,
+        "max_pixel_frac": 0.0010416666666666667,
+        "max_pixel_frac_frame": 541,
         "max_flashes_per_s": 0.0,
         "max_flashes_window_start": 0,
         "window_frames": 6,
         "windows": 16
       },
       "fix_hint": null,
-      "duration_s": 1.7364
+      "duration_s": 1.1775
     },
     {
       "id": "V10",
       "name": "palette",
       "passed": true,
       "warning": false,
-      "value": 22,
+      "value": 25,
       "threshold": 32,
       "details": {
-        "unique_colors": 22,
+        "unique_colors": 25,
         "non_palette_frames": [],
         "frames": [
           0,
@@ -208,7 +208,7 @@
         ]
       },
       "fix_hint": null,
-      "duration_s": 1.1004
+      "duration_s": 1.1013
     },
     {
       "id": "V11",
@@ -221,109 +221,109 @@
         "frames": [
           {
             "frame": 0,
-            "lum_std": 0.20228,
-            "top_color_frac": 0.2093
+            "lum_std": 0.15939,
+            "top_color_frac": 0.2156
           },
           {
             "frame": 90,
-            "lum_std": 0.22101,
-            "top_color_frac": 0.2093
+            "lum_std": 0.17698,
+            "top_color_frac": 0.2156
           },
           {
             "frame": 180,
-            "lum_std": 0.23046,
-            "top_color_frac": 0.2093
+            "lum_std": 0.18897,
+            "top_color_frac": 0.2156
           },
           {
             "frame": 270,
-            "lum_std": 0.22971,
-            "top_color_frac": 0.2093
+            "lum_std": 0.18451,
+            "top_color_frac": 0.2156
           },
           {
             "frame": 360,
-            "lum_std": 0.21412,
-            "top_color_frac": 0.2093
+            "lum_std": 0.1686,
+            "top_color_frac": 0.2156
           },
           {
             "frame": 450,
-            "lum_std": 0.19412,
-            "top_color_frac": 0.2093
+            "lum_std": 0.15885,
+            "top_color_frac": 0.2156
           },
           {
             "frame": 540,
-            "lum_std": 0.1819,
-            "top_color_frac": 0.2092
+            "lum_std": 0.15662,
+            "top_color_frac": 0.2155
           },
           {
             "frame": 630,
-            "lum_std": 0.16881,
-            "top_color_frac": 0.2091
+            "lum_std": 0.16886,
+            "top_color_frac": 0.2154
           },
           {
             "frame": 720,
-            "lum_std": 0.16387,
-            "top_color_frac": 0.2092
+            "lum_std": 0.18207,
+            "top_color_frac": 0.2154
           },
           {
             "frame": 810,
-            "lum_std": 0.16024,
-            "top_color_frac": 0.2091
+            "lum_std": 0.19032,
+            "top_color_frac": 0.2154
           },
           {
             "frame": 900,
-            "lum_std": 0.16031,
-            "top_color_frac": 0.2092
+            "lum_std": 0.18241,
+            "top_color_frac": 0.2154
           },
           {
             "frame": 990,
-            "lum_std": 0.16129,
-            "top_color_frac": 0.2092
+            "lum_std": 0.17008,
+            "top_color_frac": 0.2154
           },
           {
             "frame": 1080,
-            "lum_std": 0.16147,
-            "top_color_frac": 0.2093
+            "lum_std": 0.15601,
+            "top_color_frac": 0.2156
           },
           {
             "frame": 1170,
-            "lum_std": 0.16429,
-            "top_color_frac": 0.2093
+            "lum_std": 0.14618,
+            "top_color_frac": 0.2156
           },
           {
             "frame": 1260,
-            "lum_std": 0.17178,
-            "top_color_frac": 0.2093
+            "lum_std": 0.14125,
+            "top_color_frac": 0.2156
           },
           {
             "frame": 1350,
-            "lum_std": 0.18625,
-            "top_color_frac": 0.2093
+            "lum_std": 0.14627,
+            "top_color_frac": 0.2156
           }
         ],
-        "min_lum_std": 0.16024,
-        "max_top_color_frac": 0.2093
+        "min_lum_std": 0.14125,
+        "max_top_color_frac": 0.2156
       },
       "fix_hint": null,
-      "duration_s": 1.0807
+      "duration_s": 1.0893
     },
     {
       "id": "V12",
       "name": "focal readability",
       "passed": true,
       "warning": true,
-      "value": 0.38057228922843933,
+      "value": 0.3946116268634796,
       "threshold": "uncalibrated",
       "details": {
         "thumb_size": [
           320,
           180
         ],
-        "max_block_std": 0.38057228922843933,
+        "max_block_std": 0.3946116268634796,
         "max_block_xy": [
-          232,
-          72
+          272,
+          96
         ],
-        "mean_block_std": 0.04361677169799805
+        "mean_block_std": 0.038213543593883514
       },
       "fix_hint": null,
       "duration_s": 0.0006
@@ -333,29 +333,29 @@
       "name": "performance",
       "passed": true,
       "warning": false,
-      "value": 25.698,
+      "value": 18.802,
       "threshold": 120.0,
       "details": {
-        "mean_ms": 25.698,
+        "mean_ms": 18.802,
         "frames": 12,
         "base_size": [
           480,
           270
         ],
         "per_item_median_ms": {
-          "space": 0.032,
-          "stars": 0.081,
-          "planet": 2.272,
-          "satellite": 0.051,
+          "space": 0.033,
+          "stars": 0.082,
+          "planet": 2.047,
+          "satellite": 0.046,
           "viewport": 0.0,
+          "planet_glow": 0.0,
           "console": 0.0,
-          "leds": 0.056,
-          "planet_glow": 5.053,
-          "vignette": 3.557
+          "leds": 0.055,
+          "vignette": 3.496
         }
       },
       "fix_hint": null,
-      "duration_s": 0.4796
+      "duration_s": 0.3228
     },
     {
       "id": "V14",
@@ -372,8 +372,8 @@
     }
   ],
   "engine_api_version": "1.0",
-  "git_sha": "0d0c351a79bce1d9c6d099360428fafceafe7024",
-  "created_at": "2026-09-17T01:06:35+00:00",
+  "git_sha": "8db2cd449f3977e4f0e1f3da54c702213cdcbc70",
+  "created_at": "2026-09-17T01:23:09+00:00",
   "job_id": "orbital_observatory",
   "summary": "14/14 passed; warnings: V8, V12"
 }

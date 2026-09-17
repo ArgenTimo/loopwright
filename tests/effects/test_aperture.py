@@ -111,6 +111,40 @@ def test_rivets_add_dots_of_top_entry_on_middle_ring(sc: SceneCtx) -> None:
     assert np.array_equal(again.draw(sc.frame(0)), riv)
 
 
+@pytest.mark.parametrize("size", [1, 2, 3])
+def test_rivet_size(sc: SceneCtx, size: int) -> None:
+    base = build_effect(sc, EFFECT, {"thickness": 12, "rivets": False}).draw(sc.frame(0)).copy()
+    params = {"thickness": 12, "rivets": True, "rivet_spacing": 16, "rivet_size": size}
+    riv = build_effect(sc, EFFECT, params).draw(sc.frame(0))
+    diff = np.any(base != riv, axis=-1)
+    d = distance_outside(sc.aperture.mask, 12)
+    ring = d == 6  # thickness // 2
+    top = sc.palette.color("hull", -1)
+    assert all(np.array_equal(px, top) for px in np.unique(riv[diff, :3], axis=0))
+    n_rivets = int((diff & ring).sum()) if size == 1 else None
+    if size == 1:
+        assert (d[diff] == 6).all()  # single pixels exactly on the middle ring
+        assert n_rivets * 1 == diff.sum()
+    elif size == 2:
+        assert (d[diff] >= 5).all() and (d[diff] <= 8).all()
+    else:
+        assert (d[diff] >= 4).all() and (d[diff] <= 8).all()  # centred 3×3 straddles the ring
+    # the default is 2 px so rivets read at ×8
+    default = build_effect(sc, EFFECT, {"thickness": 12, "rivets": True, "rivet_spacing": 16})
+    two = build_effect(sc, EFFECT, {**params, "rivet_size": 2})
+    assert np.array_equal(default.draw(sc.frame(0)), two.draw(sc.frame(0)))
+    # bigger rivets cover more pixels
+    counts = [
+        np.any(
+            base != build_effect(sc, EFFECT, {**params, "rivet_size": s}).draw(sc.frame(0)), -1
+        ).sum()
+        for s in (1, 2, 3)
+    ]
+    assert counts[0] < counts[1] < counts[2]
+    with pytest.raises(EffectParamError):
+        get_effect(EFFECT)(name="f", rivet_size=4)
+
+
 def test_mullions_cross_the_opening(sc: SceneCtx) -> None:
     item = build_effect(sc, EFFECT, {"thickness": 8, "mullions": 2, "mullion_w": 4})
     out = item.draw(sc.frame(0))

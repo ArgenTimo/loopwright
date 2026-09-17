@@ -7,7 +7,7 @@ exterior stacks stay visible; only mullion bars cross the opening.
 
 from __future__ import annotations
 
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Literal
 
 import numpy as np
 from numpy.typing import NDArray
@@ -89,10 +89,16 @@ class ApertureFrame(Effect):
         )
         rivets: bool = Field(
             False,
-            description="Add 2×2 rivet dots (last ramp entry) along the middle of the bevel.",
+            description="Add square rivet dots (last ramp entry, ``rivet_size`` px) along the "
+            "middle of the bevel.",
         )
         rivet_spacing: int = Field(
             24, ge=4, le=200, description="Distance between rivets along the bevel, base px."
+        )
+        rivet_size: Literal[1, 2, 3] = Field(
+            2,
+            description="Rivet side in base px: 1 = a single pixel, 2 = 2×2 dot (reads at ×8), "
+            "3 = 3×3 dot centred on the bevel's middle ring.",
         )
         mullions: int = Field(
             0,
@@ -132,7 +138,13 @@ class ApertureFrame(Effect):
             buf[band, 3] = 1.0
             if p.rivets and thick // 2 >= 1:
                 self._place_rivets(
-                    sc, buf, dist == thick // 2, cols[-1], int(p.rivet_spacing), sc.rng(self.name)
+                    sc,
+                    buf,
+                    dist == thick // 2,
+                    cols[-1],
+                    int(p.rivet_spacing),
+                    int(p.rivet_size),
+                    sc.rng(self.name),
                 )
         if p.mullions > 0:
             ap = sc.aperture
@@ -154,8 +166,11 @@ class ApertureFrame(Effect):
         ring: BoolMask,
         color: NDArray[np.float32],
         spacing: int,
+        size: int,
         rng: np.random.Generator,
     ) -> None:
+        """Square ``size``×``size`` dots of ``color`` every ``spacing`` pixels along ``ring``
+        (the bevel's middle ring); 1 = the ring pixel, 2 = it plus right/below, 3 = centred."""
         ys, xs = np.nonzero(ring)
         if ys.size == 0:
             return
@@ -165,8 +180,10 @@ class ApertureFrame(Effect):
         ys, xs = ys[order], xs[order]
         start = int(rng.integers(0, spacing))
         sel = np.arange(start, ys.size, spacing)
-        for dy in (0, 1):
-            for dx in (0, 1):
+        lo = -1 if size == 3 else 0  # 3×3 dots are centred; 1×1 / 2×2 start on the ring pixel
+        offs = range(lo, lo + size)
+        for dy in offs:
+            for dx in offs:
                 yy = np.clip(ys[sel] + dy, 0, sc.h - 1)
                 xx = np.clip(xs[sel] + dx, 0, sc.w - 1)
                 buf[yy, xx, :3] = color

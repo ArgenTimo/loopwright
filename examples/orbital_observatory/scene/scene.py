@@ -50,6 +50,15 @@ def build(spec, sc: SceneCtx):
         E("aperture_frame")(
             name="viewport", stack=Stack.INTERIOR, thickness=14, ramp="hull", rivets=True
         ),
+        E("light_spill")(
+            name="planet_glow",
+            stack=Stack.INTERIOR,
+            source_layer="planet",
+            ramp="spill",
+            strength=0.85,
+            falloff_px=36,
+            steps=3,
+        ),
         E("interior_silhouettes")(
             name="console",
             stack=Stack.INTERIOR,
@@ -67,15 +76,6 @@ def build(spec, sc: SceneCtx):
             region=(96, 236, 260, 250),
             blink_cycles=[3, 4, 6, 8],
             ramp="led",
-        ),
-        E("light_spill")(
-            name="planet_glow",
-            stack=Stack.INTERIOR,
-            source_layer="planet",
-            ramp="spill",
-            strength=0.85,
-            falloff_px=36,
-            steps=3,
         ),
         E("vignette")(name="vignette", strength=0.3),
     ]

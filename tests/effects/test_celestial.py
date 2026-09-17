@@ -94,23 +94,119 @@ def test_zero_rotation_is_static(sc: SceneCtx) -> None:
         assert np.array_equal(a, item.draw(sc.frame(f)))
 
 
-def test_city_lights_only_on_the_night_side_and_rotate(sc: SceneCtx) -> None:
-    params = {**BASE, "city_lights": True, "city_count": 400, "rotation_cycles": 1}
-    item = build_effect(sc, EFFECT, params)
-    city = _ramp_set(sc, "city")
-    seen = set()
-    for f in (0, sc.n // 4, sc.n // 2):
+CITY = {**BASE, "city_lights": True, "city_count": 400, "rotation_cycles": 1}
+
+
+def _city_mask(sc: SceneCtx, out: np.ndarray, entry: int | None = None) -> np.ndarray:
+    """Pixels drawn in the city ramp (all entries, or one ``entry``)."""
+    cols = sc.palette.ramp("city")
+    if entry is not None:
+        cols = cols[entry : entry + 1]
+    m = np.zeros((sc.h, sc.w), bool)
+    for c in cols:
+        m |= (out[..., :3] == np.asarray(c, np.float32)).all(-1) & (out[..., 3] > 0)
+    return m
+
+
+def _run_starts(mask: np.ndarray) -> np.ndarray:
+    """(k, 2) [y, x] of the leftmost pixel of every horizontal run — one point per light."""
+    left = np.zeros_like(mask)
+    left[:, 1:] = mask[:, :-1]
+    ys, xs = np.nonzero(mask & ~left)
+    return np.stack([ys, xs], 1)
+
+
+def _dist(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """(len(a), len(b)) euclidean distances between point sets."""
+    return np.hypot(*(a[:, None, :] - b[None, :, :]).transpose(2, 0, 1).astype(float))
+
+
+def _mean_nn(pts: np.ndarray) -> float:
+    d = _dist(pts, pts)
+    np.fill_diagonal(d, np.inf)
+    return float(d.min(1).mean())
+
+
+def _busiest_frame(sc: SceneCtx, item: object, step: int = 20) -> int:
+    """Frame (coarse sweep) with the most city pixels: the visible night sliver is only ~5 %
+    of the surface and lights sit on land, so some frames legitimately show none."""
+    counts = [(int(_city_mask(sc, item.draw(sc.frame(f))).sum()), f) for f in range(0, sc.n, step)]
+    return max(counts)[1]
+
+
+def test_city_lights_only_on_the_night_side_and_exact_ramp_entries(sc: SceneCtx) -> None:
+    item = build_effect(sc, EFFECT, CITY)
+    f0 = _busiest_frame(sc, item)
+    shown = 0
+    for f in (f0, (f0 + sc.n // 4) % sc.n, (f0 + sc.n // 2) % sc.n):
         out = item.draw(sc.frame(f))
-        is_city = np.zeros((sc.h, sc.w), bool)
-        for c in city:
-            is_city |= (out[..., :3] == np.asarray(c, np.float32)).all(-1)
-        ys, xs = np.nonzero(is_city)
-        assert ys.size >= 10
+        ys, xs = np.nonzero(_city_mask(sc, out))
         assert (xs < 160).all()  # lit from the right: cities only left of the terminator
-        seen.add(tuple(sorted(zip(ys.tolist(), xs.tolist(), strict=True))))
-    assert len(seen) == 3  # lights moved with the surface
+        assert not _city_mask(sc, out, 2).any()  # lightest entry never used (sparkle)
+        if ys.size >= 10:
+            shown += 1
+            assert _city_mask(sc, out, 1).any() and _city_mask(sc, out, 0).any()
+    assert shown >= 2
     off = build_effect(sc, EFFECT, {**BASE, "city_lights": False}).draw(sc.frame(0))
-    assert not (_colors(off) & city)
+    assert not (_colors(off) & _ramp_set(sc, "city"))
+
+
+def test_city_lights_are_clustered_not_uniform(sc: SceneCtx) -> None:
+    # crescent phase (night side faces the viewer, no limb squeeze) and a low count, so a
+    # uniform placement on this 50 px planet is genuinely sparse (mean NN ≈ 4 px)
+    crescent = {**CITY, "illumination": 0.35, "city_count": 80}
+    item = build_effect(sc, EFFECT, {**crescent, "city_clusters": 16, "city_spread": 1.5})
+    pts = _run_starts(_city_mask(sc, item.draw(sc.frame(_busiest_frame(sc, item)))))
+    assert 12 <= len(pts) <= 60  # enough lights to be meaningful; not a solid blob
+    # near-uniform placement with the same count (many, very wide clusters) as the baseline
+    loose = build_effect(sc, EFFECT, {**crescent, "city_clusters": 256, "city_spread": 20.0})
+    lpts = _run_starts(_city_mask(sc, loose.draw(sc.frame(_busiest_frame(sc, loose)))))
+    assert len(lpts) >= 12
+    assert _mean_nn(pts) < 0.5 * _mean_nn(lpts)
+    assert _mean_nn(pts) < 2.0  # lights sit next to each other inside a cluster
+
+
+def test_bright_city_lights_are_two_px_wide_and_dim_ones_one_px(sc: SceneCtx) -> None:
+    item = build_effect(sc, EFFECT, CITY)
+    out = item.draw(sc.frame(_busiest_frame(sc, item)))
+    bright = _city_mask(sc, out, 1)
+    dim = _city_mask(sc, out, 0)
+    assert bright.sum() >= 6
+    # every bright light is 2 px wide (adjacent bright lights may merge into longer runs);
+    # dim lights are single pixels (a few may touch)
+    starts = _run_starts(bright)
+    assert (bright[starts[:, 0], starts[:, 1] + 1]).all()
+    assert bright.sum() >= 2 * len(starts)
+    dstarts = _run_starts(dim)
+    single = ~dim[dstarts[:, 0], np.minimum(dstarts[:, 1] + 1, sc.w - 1)]
+    assert single.mean() > 0.7
+    # roughly the requested share are bright lights
+    frac = len(starts) / (len(starts) + len(dstarts))
+    assert 0.12 < frac < 0.5
+    none = build_effect(sc, EFFECT, {**CITY, "city_bright_fraction": 0.0})
+    out = none.draw(sc.frame(_busiest_frame(sc, none)))
+    assert not _city_mask(sc, out, 1).any() and _city_mask(sc, out, 0).any()
+
+
+def test_city_lights_translate_with_the_surface(sc: SceneCtx) -> None:
+    item = build_effect(sc, EFFECT, CITY)
+    f = _busiest_frame(sc, item)
+    a = _run_starts(_city_mask(sc, item.draw(sc.frame(f))))
+    b = _run_starts(_city_mask(sc, item.draw(sc.frame((f + 3) % sc.n))))
+    q = _run_starts(_city_mask(sc, item.draw(sc.frame((f + sc.n // 4) % sc.n))))
+    assert len(a) >= 10 and not np.array_equal(a, b)  # the surface (and its lights) turned
+    # 3 frames later every light is within 2 px of where it was (≈ 2 texels of rotation)
+    assert (_dist(b, a).min(1) <= 2.0).mean() >= 0.9
+    # a quarter turn later the night side shows a different set of lights
+    assert len(q) == 0 or (_dist(q, a).min(1) <= 2.0).mean() < 0.5
+
+
+def test_city_lights_fade_before_the_limb(sc: SceneCtx) -> None:
+    item = build_effect(sc, EFFECT, {**CITY, "city_count": 2000, "city_spread": 20.0})
+    ys, xs = np.nonzero(_city_mask(sc, item.draw(sc.frame(_busiest_frame(sc, item)))))
+    assert ys.size >= 40
+    r = np.hypot(xs - 160, ys - 90)
+    assert r.max() < 50 * np.sqrt(1 - 0.25**2) + 1.5  # nothing at the very limb
 
 
 def test_atmosphere_rim_on_lit_limb_only(sc: SceneCtx) -> None:

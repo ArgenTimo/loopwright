@@ -1,6 +1,7 @@
 """``interior_silhouettes`` / ``indicator_leds`` / ``light_spill`` visual properties: shapes stay
 inside their region with exact ramp colors, rims sit on the top edge, LEDs blink an integer
-number of times per loop, spill tints the hull outside the aperture from a sibling layer."""
+number of times per loop, spill lights the hull outside the aperture with exact ramp entries,
+brighter on the side where a sibling layer is bright (sampled once at φ=0)."""
 
 from __future__ import annotations
 
@@ -172,6 +173,43 @@ def test_golden_console_call(sc_4k: SceneCtx) -> None:
     assert item.rim.sum() >= 400  # a rim along (nearly) the whole width
 
 
+def _plateaus(profile: np.ndarray, min_w: int) -> list[tuple[int, int]]:
+    """``(height, width)`` of constant runs at least ``min_w`` wide in a top profile."""
+    runs: list[tuple[int, int]] = []
+    start = 0
+    for x in range(1, profile.size + 1):
+        if x == profile.size or profile[x] != profile[start]:
+            if x - start >= min_w:
+                runs.append((int(profile[start]), x - start))
+            start = x
+    return runs
+
+
+def test_console_reads_as_console(sc: SceneCtx) -> None:
+    x0, y0, x1, y1 = region = (0, 140, 320, 180)
+    item = build_effect(sc, SIL, {"preset": "console_edge", "region": region})
+    m = item.mask[y0:y1, x0:x1]
+    prof = m.argmax(axis=0)  # first solid row per column
+    desk = int(np.bincount(prof).argmax())  # the desk top is the most common height
+    # 2–3 raised blocks: wide plateaus above the desk with ≥ 3 distinct heights
+    blocks = {h for h, w in _plateaus(prof, 8) if h < desk}
+    assert len(blocks) >= 3
+    # a stepped desk edge: the two lowest well-populated heights are desk levels 1–2 px apart
+    counts = np.bincount(prof)
+    levels = [h for h in range(counts.size) if counts[h] >= 25][-2:]
+    assert len(levels) == 2 and 1 <= levels[1] - levels[0] <= 2
+    # an angled panel on one side: a monotonic 1-px-per-2-columns ramp at the left or right end
+    edge = np.diff(prof[:32]), np.diff(prof[-32:])
+    assert any(np.count_nonzero(d == s) >= 10 and (d * s >= 0).all() for d in edge for s in (1, -1))
+    # a couple of 1-px slots: transparent pixels inside the mass with solid rows above and below
+    holes = ~m[1:-1] & m[:-2] & m[2:]
+    assert 12 <= holes.sum() <= 40
+    assert m[-1].all()  # the bottom row stays solid
+    # static and deterministic
+    again = build_effect(sc, SIL, {"preset": "console_edge", "region": region})
+    assert np.array_equal(again.mask, item.mask)
+
+
 # ============================================================================ indicator_leds
 def test_led_count_positions_and_colors(sc: SceneCtx) -> None:
     region = (60, 150, 200, 170)
@@ -289,6 +327,42 @@ class _FlatLayer(Layer):
         return self.buf
 
 
+class _SplitLayer(Layer):
+    """Left half ``left`` color, right half ``right`` color (None = transparent); the split is
+    at the aperture centre so left/right sectors see only one side."""
+
+    def __init__(self, name: str, left: np.ndarray | None, right: np.ndarray | None) -> None:
+        super().__init__(name, Stack.EXTERIOR_MID)
+        self.left, self.right = left, right
+
+    def setup(self, sc: SceneCtx) -> None:
+        cx = sc.aperture.center[0]
+        self.buf = np.zeros((sc.h, sc.w, 4), dtype=np.float32)
+        if self.left is not None:
+            self.buf[:, :cx, :3] = self.left
+            self.buf[:, :cx, 3] = 1.0
+        if self.right is not None:
+            self.buf[:, cx:, :3] = self.right
+            self.buf[:, cx:, 3] = 1.0
+
+    def draw(self, fc: FrameCtx) -> np.ndarray:
+        return self.buf
+
+
+class _FirstFrameOnly(Layer):
+    """Opaque white at frame 0, fully transparent afterwards (light_spill samples once)."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__(name, Stack.EXTERIOR_MID)
+
+    def setup(self, sc: SceneCtx) -> None:
+        self.buf = np.ones((sc.h, sc.w, 4), dtype=np.float32)
+        self.empty = np.zeros((sc.h, sc.w, 4), dtype=np.float32)
+
+    def draw(self, fc: FrameCtx) -> np.ndarray:
+        return self.buf if fc.frame == 0 else self.empty
+
+
 class _NoopPost(PostEffect):
     def apply(self, fc: FrameCtx, rgb: np.ndarray) -> np.ndarray:
         return rgb
@@ -300,74 +374,164 @@ def _spill_with_source(sc: SceneCtx, src: Layer | PostEffect, **params):
     return spill
 
 
+def _expected_index(strength: float, k: int, steps: int, ramp_len: int) -> int:
+    return int(np.rint(strength * (1 - k / steps) * (ramp_len - 1)))
+
+
+def _assert_exact(sc: SceneCtx, out: np.ndarray, ramp: str) -> None:
+    """Alpha is 0 or 1, lit pixels are exact entries of ``ramp``, unlit pixels are zero."""
+    assert set(np.unique(out[..., 3]).tolist()) <= {0.0, 1.0}
+    lit = out[..., 3] == 1
+    assert (out[~lit] == 0).all()
+    for px in np.unique(out[lit, :3], axis=0):
+        assert _in_ramp(sc, px, ramp), px
+
+
 def test_standalone_rings_outside_aperture(sc: SceneCtx) -> None:
-    strength, fall, steps = 0.4, 30, 4
+    strength, fall, steps = 1.0, 30, 4
     item = build_effect(
         sc, SPILL, {"strength": strength, "falloff_px": fall, "steps": steps, "ramp": "city"}
     )
     out = item.draw(sc.frame(0))
+    cols = sc.palette.ramp("city")
+    _assert_exact(sc, out, "city")
     m = sc.aperture.mask
     d = distance_outside(m, fall)
     assert (out[m, 3] == 0).all()
     assert (out[d > fall, 3] == 0).all()
-    band = (d >= 1) & (d <= fall)
-    assert (out[band, 3] > 0).all()
-    want = {round(strength * (1 - k / steps), 5) for k in range(steps)}
-    assert {round(float(a), 5) for a in np.unique(out[band, 3])} == want
-    # alpha decreases with distance, innermost ring is strongest
-    assert np.isclose(out[d == 1, 3].max(), strength)
-    assert (out[d == fall, 3] < out[d == 1, 3].min()).all()
-    # constant tint = lightest entry of the ramp
-    assert np.array_equal(np.unique(out[band, :3], axis=0)[0], sc.palette.color("city", -1))
-    # ramp None → the brightest palette color
-    item = build_effect(sc, SPILL, {"strength": strength, "falloff_px": fall})
-    px = item.draw(sc.frame(0))[band, :3][0]
-    assert any(np.array_equal(px, c) for c in sc.palette.colors)
+    # each ring is one exact ramp entry: round(strength · (1 − k/steps) · (len − 1)), 0 = unlit
+    for k in range(steps):
+        sel = ((d - 1) * steps // fall == k) & (d >= 1) & (d <= fall)
+        want = _expected_index(strength, k, steps, len(cols))
+        if want == 0:
+            assert (out[sel, 3] == 0).all(), k
+        else:
+            assert (out[sel, 3] == 1).all(), k
+            assert np.array_equal(np.unique(out[sel, :3], axis=0), cols[want][None, :]), k
+    assert _expected_index(strength, 0, steps, len(cols)) == len(cols) - 1
+    assert _expected_index(strength, steps - 1, steps, len(cols)) == 0  # outer ring unlit
+    # ramp None → the hull ramp (hull_ramp), still exact
+    item = build_effect(sc, SPILL, {"strength": strength, "falloff_px": fall, "hull_ramp": "hull"})
+    out = item.draw(sc.frame(0))
+    _assert_exact(sc, out, "hull")
+    assert np.array_equal(np.unique(out[d == 1, :3], axis=0), sc.palette.color("hull", -1)[None])
+    # strength 0 → nothing at all
+    assert (build_effect(sc, SPILL, {"strength": 0.0}).draw(sc.frame(0)) == 0).all()
 
 
-def test_source_sibling_tints_band_and_leaves_opening_transparent(sc: SceneCtx) -> None:
-    src_color = sc.palette.color("planet_day", -1)
-    spill = _spill_with_source(sc, _FlatLayer("planet", src_color), strength=0.22, falloff_px=40)
+def test_uniform_source_equals_standalone_and_leaves_opening_transparent(sc: SceneCtx) -> None:
+    params = {"strength": 0.7, "falloff_px": 40, "steps": 3}
+    alone = build_effect(sc, SPILL, params).draw(sc.frame(0)).copy()
+    spill = _spill_with_source(
+        sc, _FlatLayer("planet", sc.palette.color("planet_day", -1)), **params
+    )
     fc = sc.frame(5)
     out = spill.draw(fc)
+    assert np.array_equal(out, alone)  # uniform brightness = standalone (b_s = 1 everywhere)
     m = sc.aperture.mask
-    assert (out[m, 3] == 0).all() and (out[m, :3] == 0).all()
-    d = distance_outside(m, 40)
-    band = (d >= 1) & (d <= 40)
-    assert (out[band, 3] > 0).all()
-    assert np.array_equal(np.unique(out[band, :3], axis=0), src_color[None, :])
-    assert out[..., 3].max() == pytest.approx(0.22)
-    # a different source color → a different (still exact) palette tint
-    other = _spill_with_source(sc, _FlatLayer("planet", sc.palette.color("city", 0)))
-    o2 = other.draw(fc)
-    assert np.array_equal(np.unique(o2[band, :3], axis=0), sc.palette.color("city", 0)[None, :])
+    assert (out[m] == 0).all()
+    _assert_exact(sc, out, "hull")
+    assert (out[..., 3] == 1).sum() > 1000
+    # a dim but uniform source gives the same spill: brightness is normalised per scene
+    dim = _spill_with_source(sc, _FlatLayer("planet", sc.palette.color("void", 1)), **params)
+    assert np.array_equal(dim.draw(fc), alone)
     # the sibling was never touched
-    assert np.array_equal(spill.source.draw(fc)[..., :3][0, 0], src_color)
+    assert np.array_equal(spill.source.draw(fc)[0, 0, :3], sc.palette.color("planet_day", -1))
 
 
-def test_source_color_snaps_to_ramp_when_ramp_given(sc: SceneCtx) -> None:
-    src_color = sc.palette.color("planet_day", -1)  # light cyan-ish
-    spill = _spill_with_source(sc, _FlatLayer("planet", src_color), ramp="led")
+def test_spill_is_directional_toward_the_bright_sector(sc: SceneCtx) -> None:
+    bright, dark = sc.palette.color("city", -1), sc.palette.color("void", 0)
+    fall = 30
+    spill = _spill_with_source(
+        sc, _SplitLayer("planet", dark, bright), strength=1.0, falloff_px=fall, steps=3
+    )
     out = spill.draw(sc.frame(0))
-    band = out[..., 3] > 0
-    assert band.any()
-    assert _in_ramp(sc, np.unique(out[band, :3], axis=0)[0], "led")
+    _assert_exact(sc, out, "hull")
+    ap = sc.aperture
+    cx = ap.center[0]
+    d = distance_outside(ap.mask, fall)
+    band = (d >= 1) & (d <= fall)
+    right = band & (np.arange(sc.w)[None, :] > cx + ap.width // 4)
+    left = band & (np.arange(sc.w)[None, :] < cx - ap.width // 4)
+    assert (out[right, 3] == 1).sum() > 0.6 * right.sum()  # most of the bright side is lit
+    assert (out[left, 3] == 0).all()  # the dark side gets nothing (luma ≈ 3 % of the peak)
+    # innermost ring on the bright side is the brightest hull entry
+    inner_right = right & (d == 1)
+    assert np.array_equal(
+        np.unique(out[inner_right, :3], axis=0), sc.palette.color("hull", -1)[None]
+    )
+    # per-sector brightness: 1 in the bright sectors, ≈ 3.5 % (void luma / city luma) in the dark
+    b = spill.sector_brightness
+    assert b.max() == 1.0 and b.min() < 0.05 and 0 < (b < 0.05).sum() < (b == 1.0).sum()
+    # swapping sides mirrors the spill
+    swapped = _spill_with_source(
+        sc, _SplitLayer("planet", bright, dark), strength=1.0, falloff_px=fall, steps=3
+    ).draw(sc.frame(0))
+    assert (swapped[right, 3] == 0).all() and (swapped[left, 3] == 1).sum() > 0.6 * left.sum()
+    # a source lit on one side only (transparent elsewhere) behaves the same
+    half = _spill_with_source(
+        sc, _SplitLayer("planet", None, bright), strength=1.0, falloff_px=fall, steps=3
+    ).draw(sc.frame(0))
+    assert np.array_equal(half, out)
 
 
 def test_transparent_source_gives_no_spill(sc: SceneCtx) -> None:
     spill = _spill_with_source(sc, _FlatLayer("planet", sc.palette.color("city", -1), alpha=0.0))
+    assert (spill.sector_brightness == 0).all()
     assert (spill.draw(sc.frame(0)) == 0).all()
+    black = _spill_with_source(sc, _FlatLayer("planet", np.zeros(3, np.float32)))
+    assert (black.draw(sc.frame(0)) == 0).all()
 
 
-def test_pulse_modulates_alpha_and_closes(sc: SceneCtx) -> None:
-    item = build_effect(sc, SPILL, {"strength": 0.5, "pulse_cycles": 2, "steps": 2})
+def test_source_sampled_once_at_phase_zero(sc: SceneCtx) -> None:
+    spill = _spill_with_source(sc, _FirstFrameOnly("planet"), strength=0.8)
+    f0 = spill.draw(sc.frame(0)).copy()
+    assert (f0[..., 3] == 1).any()
+    for f in (1, sc.n // 3, sc.n - 1):
+        assert np.array_equal(spill.draw(sc.frame(f)), f0)  # static: no per-frame sampling
+
+
+def test_source_listed_after_spill_is_set_up_early(sc: SceneCtx) -> None:
+    color = sc.palette.color("planet_day", 1)
+    a = _spill_with_source(sc, _FlatLayer("planet", color), strength=0.9)
+    src = _FlatLayer("planet", color)
+    b = get_effect(SPILL)(name="glow", stack=Stack.INTERIOR, source_layer="planet", strength=0.9)
+    setup_items([b, src], sc)  # spill first: it must set the sibling up itself (D-017)
+    assert np.array_equal(a.draw(sc.frame(0)), b.draw(sc.frame(0)))
+
+
+def test_ramp_selects_colors_and_sectors_param(sc: SceneCtx) -> None:
+    out = build_effect(sc, SPILL, {"strength": 1.0, "ramp": "led"}).draw(sc.frame(0))
+    _assert_exact(sc, out, "led")
+    assert (out[..., 3] == 1).any()
+    few = build_effect(sc, SPILL, {"sectors": 4})
+    assert few.sector_brightness.shape == (4,)
+    with pytest.raises(EffectParamError):
+        get_effect(SPILL)(name="g", sectors=3)
+
+
+def test_pulse_moves_index_at_most_one_entry_and_closes(sc: SceneCtx) -> None:
+    # hull ramp (4 entries), strength 0.5, 3 rings: ring 0 = 1.5 → 2 (1.2 at ×0.8 → 1),
+    # ring 2 = 0.5 → 0 (0.6 at ×1.2 → 1): the pulse moves indices both ways, by one at most
+    steady = build_effect(sc, SPILL, {"strength": 0.5, "steps": 3, "falloff_px": 21})
+    item = build_effect(
+        sc, SPILL, {"strength": 0.5, "pulse_cycles": 2, "steps": 3, "falloff_px": 21}
+    )
     a0 = item.draw(sc.frame(0)).copy()
     a1 = item.draw(FrameCtx._closure_probe(sc.n, sc.fps, sc.w, sc.h)).copy()
     assert np.array_equal(a0, a1)
-    aq = item.draw(sc.frame(sc.n // 8))  # quarter of the first pulse: osc = 1
-    assert aq[..., 3].max() == pytest.approx(0.6, abs=1e-5)
-    assert a0[..., 3].max() == pytest.approx(0.5, abs=1e-5)
-    assert all(item.draw(sc.frame(f))[..., 3].max() <= 1.0 for f in range(0, sc.n, 13))
+    base = steady.indices(sc.frame(0))
+    seen_up = seen_down = False
+    for f in range(0, sc.n, 5):
+        idx = item.indices(sc.frame(f))
+        assert (np.abs(idx - base) <= 1).all()
+        seen_up |= bool((idx > base).any())
+        seen_down |= bool((idx < base).any())
+        _assert_exact(sc, item.draw(sc.frame(f)), "hull")
+    assert seen_up and seen_down
+    # strength 1 with the pulse still clamps into the ramp
+    full = build_effect(sc, SPILL, {"strength": 1.0, "pulse_cycles": 1})
+    assert full.indices(sc.frame(sc.n // 4)).max() == full.kmax
 
 
 def test_purity_with_sibling_and_errors(sc: SceneCtx) -> None:
@@ -377,6 +541,8 @@ def test_purity_with_sibling_and_errors(sc: SceneCtx) -> None:
         setup_items([get_effect(SPILL)(name="g", source_layer="missing")], sc)
     with pytest.raises(EffectParamError, match="not a Layer"):
         _spill_with_source(sc, _NoopPost("post"))
+    with pytest.raises(EffectParamError):
+        build_effect(sc, SPILL, {"hull_ramp": "nope"})
 
 
 def test_golden_spill_call(sc_4k: SceneCtx) -> None:
@@ -385,12 +551,16 @@ def test_golden_spill_call(sc_4k: SceneCtx) -> None:
         name="planet_glow",
         stack=Stack.INTERIOR,
         source_layer="planet",
-        strength=0.22,
-        falloff_px=40,
+        strength=0.3,
+        falloff_px=30,
         blend=Blend.SCREEN,
     )
     setup_items([planet, spill], sc_4k)
-    assert spill.blend == Blend.SCREEN
+    assert spill.blend == Blend.SCREEN  # accepted by the base class (NORMAL is recommended)
     out = spill.draw(sc_4k.frame(3))
     assert (out[sc_4k.aperture.mask, 3] == 0).all()
-    assert out[..., 3].max() == pytest.approx(0.22)
+    _assert_exact(sc_4k, out, "hull")
+    d = distance_outside(sc_4k.aperture.mask, 30)
+    # 0.3 × 3 = 0.9 → entry 1 on the inner rings, nothing on the outer ones
+    assert np.array_equal(np.unique(out[d == 1, :3], axis=0), sc_4k.palette.color("hull", 1)[None])
+    assert (out[d == 30, 3] == 0).all()

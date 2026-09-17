@@ -91,6 +91,13 @@ class CelestialBody(Effect):
         city_ramp: RampName = Field(
             "city", description="Ramp for city lights (its two lightest entries are used)."
         )
+        illumination: float = Field(
+            0.65,
+            ge=0.2,
+            le=0.9,
+            description="Approximate fraction of the visible disk that is lit (0.5 = half "
+            "phase, 0.65 = gibbous, 0.4 = crescent); lower values show more night side.",
+        )
         city_count: int = Field(
             300,
             ge=0,
@@ -156,7 +163,8 @@ class CelestialBody(Effect):
         R = float(p.radius)
 
         a = np.deg2rad(float(p.terminator_angle_deg))
-        light = np.array([np.cos(a), -np.sin(a), LIGHT_Z], dtype=np.float64)
+        lz = float(np.tan((float(p.illumination) - 0.5) * np.pi))  # 0.5 → 0, 0.65 → ~0.5
+        light = np.array([np.cos(a), -np.sin(a), lz], dtype=np.float64)
         light /= np.linalg.norm(light)
         self.light = light.astype(np.float32)
         limb2 = np.array([np.cos(a), -np.sin(a)], dtype=np.float32)

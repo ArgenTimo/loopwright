@@ -3,7 +3,7 @@
   "bloom_lite": 6.78,
   "camera_sway": 0.12,
   "caustics": 3.84,
-  "celestial_body": 3.85,
+  "celestial_body": 3.64,
   "fog_band": 1.6,
   "glass_droplets": 0.24,
   "glass_reflection": 0.0,
@@ -18,6 +18,6 @@
   "silhouette_band": 2.24,
   "sky_gradient": 0.68,
   "starfield": 0.09,
-  "vignette": 0.5,
+  "vignette": 6.65,
   "water_surface": 2.1
 }

@@ -97,14 +97,20 @@ def test_vignette_centre_untouched_corners_stepped(sc: SceneCtx, shape: str) -> 
     assert np.array_equal(
         out[cy - 10 : cy + 10, cx - 10 : cx + 10], src[cy - 10 : cy + 10, cx - 10 : cx + 10]
     )
-    # every pixel is src × one of the stepped levels
-    ratio = np.where(src > 0, out / src, 1.0).astype(np.float64)
+    # the stepped factor field has exactly steps+1 levels; darkened pixels are snapped to
+    # exact palette colors (no dither speckle on flat hull areas) and are never brighter
     levels = 1.0 - strength * np.arange(steps + 1) / steps
-    got = np.unique(np.round(ratio, 3))
+    got = np.unique(np.round(item.factor[..., 0], 3))
     assert got.size == steps + 1
     assert all(np.isclose(levels, g, atol=1e-3).any() for g in got)
+    dark = item.band > 0
+    pal = sc.palette
+    expect = pal.colors[pal.quantize_index(src * item.factor, 0.0)]
+    assert np.array_equal(out[dark], expect[dark])
+    assert pal.is_palette_only(np.round(out[dark] * 255).astype(np.uint8)[:, None, :])
+    ratio = item.factor[..., 0].astype(np.float64)
     # corners darkest, and darkening is monotonic along the diagonal from the centre
-    assert np.isclose(ratio[0, 0, 0], levels[-1]) and np.isclose(ratio[-1, -1, 0], levels[-1])
+    assert np.isclose(ratio[0, 0], levels[-1]) and np.isclose(ratio[-1, -1], levels[-1])
     diag = item.band[np.arange(cy, 0, -1), np.linspace(cx, 0, cy).astype(int)]
     assert (np.diff(diag) >= 0).all()
     # band widths along the diagonal are ≥ 8 px (only the corner band may be cut short)
@@ -135,7 +141,10 @@ def test_golden_vignette_call() -> None:
     src = np.full((sc4.h, sc4.w, 3), 0.4, np.float32)
     out = item.apply(sc4.frame(0), src)
     assert out[135, 240, 0] == pytest.approx(0.4)
-    assert out[0, 0, 0] == pytest.approx(0.4 * 0.7)
+    corner = sc4.palette.colors[
+        sc4.palette.quantize_index(np.full((1, 1, 3), 0.4 * 0.7, np.float32), 0.0)
+    ][0, 0]
+    assert np.array_equal(out[0, 0], corner)
     assert item.steps == 4
 
 

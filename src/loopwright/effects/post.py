@@ -140,9 +140,15 @@ class Vignette(PostFx):
         levels = 1.0 - float(p.strength) * np.arange(steps + 1, dtype=np.float32) / steps
         self.factor = levels[self.band][..., None].astype(np.float32)
         self.out = np.zeros((h, w, 3), dtype=np.float32)
+        self.pal = sc.palette
+        self.dark = self.factor[..., 0] < 1.0  # strength 0 → identity, never snapped
 
     def apply(self, fc: FrameCtx, rgb: RGB) -> RGB:
         np.multiply(rgb, self.factor, out=self.out)
+        # Darkened bands snap to exact palette colors (no dither) so flat hull areas stay flat;
+        # the untouched centre keeps its float values for the compositor's gradient dither.
+        snapped = self.pal.colors[self.pal.quantize_index(self.out, 0.0)]
+        self.out[self.dark] = snapped[self.dark]
         return self.out
 
 

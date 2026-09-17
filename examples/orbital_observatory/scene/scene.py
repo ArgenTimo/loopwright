@@ -4,7 +4,7 @@ Reference implementation used by scene authors, the golden-image test and V8/V12
 """
 
 from loopwright.effects import get_effect as E
-from loopwright.engine import Blend, SceneCtx, Stack
+from loopwright.engine import SceneCtx, Stack
 
 
 def build(spec, sc: SceneCtx):
@@ -21,9 +21,9 @@ def build(spec, sc: SceneCtx):
         E("celestial_body")(
             name="planet",
             stack=Stack.EXTERIOR_MID,
-            center=(330, 250),
-            radius=140,
-            illumination=0.55,
+            center=(336, 256),
+            radius=132,
+            illumination=0.45,
             texture_scale=0.7,
             city_count=900,
             rotation_cycles=1,
@@ -72,9 +72,10 @@ def build(spec, sc: SceneCtx):
             name="planet_glow",
             stack=Stack.INTERIOR,
             source_layer="planet",
-            strength=0.3,
-            falloff_px=30,
-            blend=Blend.SCREEN,
+            ramp="spill",
+            strength=0.85,
+            falloff_px=36,
+            steps=3,
         ),
         E("vignette")(name="vignette", strength=0.3),
     ]

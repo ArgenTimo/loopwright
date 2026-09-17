@@ -22,6 +22,7 @@ true_peak_dbtp = -1.5
 seam_ratio_max = 1.5
 motion_band = { sleep = [0.0, 0.0], focus = [0.0, 0.0], relax = [0.0, 0.0] }   # CALIBRATED in M2 (see DECISIONS.md)
 photosens_pixel_frac = 0.05
+focal_min_contrast = 0.0                # CALIBRATED in M2 (see DECISIONS.md); 0 = warning only
 critic_max_rounds = 3
 
 [dedup]

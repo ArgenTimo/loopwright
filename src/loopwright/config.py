@@ -48,6 +48,7 @@ class ChecksCfg(_Section):
         default_factory=lambda: {"sleep": (0.0, 0.0), "focus": (0.0, 0.0), "relax": (0.0, 0.0)}
     )
     photosens_pixel_frac: float = 0.05
+    focal_min_contrast: float = 0.0  # 0 = uncalibrated (V12 warns only)
     critic_max_rounds: int = 3
 
 

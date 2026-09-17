@@ -18,10 +18,11 @@
       "void":         ["#070812", "#0d1024", "#161b3a"],
       "star":         ["#5a6394", "#a9b4de", "#eef0ff"],
       "planet_night": ["#0e1a2e", "#18304a", "#23496a"],
-      "planet_day":   ["#2f6f8f", "#4f9fb0", "#7fc0b8", "#bfe0cc"],
+      "planet_day":   ["#2f6f8f", "#4f9fb0", "#7fc0b8", "#d8e8c4"],
       "city":         ["#c9803a", "#f3c26b", "#fff1c0"],
       "hull":         ["#0a0b12", "#15172a", "#25283f", "#3b3f5c"],
-      "led":          ["#1f3b2e", "#3fbf7f", "#b8ffd8"]
+      "led":          ["#1f3b2e", "#3fbf7f", "#b8ffd8"],
+      "spill":        ["#101b2c", "#17293f", "#22405a"]
     }
   },
   "layers_plan": [

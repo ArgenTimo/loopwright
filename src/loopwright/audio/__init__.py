@@ -1,6 +1,8 @@
 """Loopwright audio engine (ARCHITECTURE §8). Public names are the runtime contract used by
 ``jobs/<id>/scene/audio.py`` (SCENE_AUTHORING §7)."""
 
+from typing import Any
+
 from loopwright.audio.base import Filter, Mix, Modulator, Source, Track
 from loopwright.audio.ctx import AudioCtx
 

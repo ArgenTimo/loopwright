@@ -1,0 +1,379 @@
+{
+  "kind": "visual",
+  "passed": true,
+  "checks": [
+    {
+      "id": "V1",
+      "name": "spec valid",
+      "passed": true,
+      "warning": false,
+      "value": 0,
+      "threshold": 0,
+      "details": {
+        "slug": "orbital-observatory-night-shift",
+        "n": 1440,
+        "purpose": "focus"
+      },
+      "fix_hint": null,
+      "duration_s": 0.0005
+    },
+    {
+      "id": "V2",
+      "name": "static safety",
+      "passed": true,
+      "warning": false,
+      "value": 0,
+      "threshold": 0,
+      "details": {
+        "violations": []
+      },
+      "fix_hint": null,
+      "duration_s": 0.001
+    },
+    {
+      "id": "V3",
+      "name": "build",
+      "passed": true,
+      "warning": false,
+      "value": 8,
+      "threshold": 3,
+      "details": {
+        "layers": [
+          {
+            "name": "space",
+            "stack": "EXTERIOR_FAR"
+          },
+          {
+            "name": "stars",
+            "stack": "EXTERIOR_FAR"
+          },
+          {
+            "name": "planet",
+            "stack": "EXTERIOR_MID"
+          },
+          {
+            "name": "satellite",
+            "stack": "EXTERIOR_MID"
+          },
+          {
+            "name": "viewport",
+            "stack": "INTERIOR"
+          },
+          {
+            "name": "console",
+            "stack": "INTERIOR"
+          },
+          {
+            "name": "leds",
+            "stack": "INTERIOR"
+          },
+          {
+            "name": "planet_glow",
+            "stack": "INTERIOR"
+          }
+        ],
+        "posts": [
+          "vignette"
+        ]
+      },
+      "fix_hint": null,
+      "duration_s": 0.2765
+    },
+    {
+      "id": "V4",
+      "name": "local effects",
+      "passed": true,
+      "warning": false,
+      "value": "none",
+      "threshold": 0,
+      "details": {
+        "classes": {}
+      },
+      "fix_hint": null,
+      "duration_s": 0.0001
+    },
+    {
+      "id": "V5",
+      "name": "determinism",
+      "passed": true,
+      "warning": false,
+      "value": 1,
+      "threshold": 1,
+      "details": {
+        "frame": 137,
+        "processes": 2
+      },
+      "fix_hint": null,
+      "duration_s": 1.4497
+    },
+    {
+      "id": "V6",
+      "name": "closure",
+      "passed": true,
+      "warning": false,
+      "value": 0,
+      "threshold": 0,
+      "details": {
+        "pixels_differ": {
+          "space": 0,
+          "stars": 0,
+          "planet": 0,
+          "satellite": 0,
+          "viewport": 0,
+          "console": 0,
+          "leds": 0,
+          "planet_glow": 0,
+          "vignette": 0
+        }
+      },
+      "fix_hint": null,
+      "duration_s": 0.316
+    },
+    {
+      "id": "V7",
+      "name": "seam",
+      "passed": true,
+      "warning": false,
+      "value": 5.423274887247183,
+      "threshold": 1.5,
+      "details": {
+        "seam_diff": 0.00047868897672742605,
+        "median_pair_diff": 8.826566727293539e-05,
+        "max_pair_diff": 0.0006258692592382431,
+        "pairs": 64
+      },
+      "fix_hint": null,
+      "duration_s": 3.7278
+    },
+    {
+      "id": "V8",
+      "name": "motion calm",
+      "passed": true,
+      "warning": true,
+      "value": 0.0001661129010219753,
+      "threshold": "uncalibrated",
+      "details": {
+        "purpose": "focus",
+        "pairs": 64,
+        "max_pair_diff": 0.0006258692592382431
+      },
+      "fix_hint": null,
+      "duration_s": 0.0054
+    },
+    {
+      "id": "V9",
+      "name": "photosensitivity",
+      "passed": true,
+      "warning": false,
+      "value": 0.00020833333333333335,
+      "threshold": 0.05,
+      "details": {
+        "max_pixel_frac": 0.00020833333333333335,
+        "max_pixel_frac_frame": 545,
+        "max_flashes_per_s": 0.0,
+        "max_flashes_window_start": 0,
+        "window_frames": 6,
+        "windows": 16
+      },
+      "fix_hint": null,
+      "duration_s": 1.926
+    },
+    {
+      "id": "V10",
+      "name": "palette",
+      "passed": true,
+      "warning": false,
+      "value": 22,
+      "threshold": 32,
+      "details": {
+        "unique_colors": 22,
+        "non_palette_frames": [],
+        "frames": [
+          0,
+          90,
+          180,
+          270,
+          360,
+          450,
+          540,
+          630,
+          720,
+          810,
+          900,
+          990,
+          1080,
+          1170,
+          1260,
+          1350
+        ]
+      },
+      "fix_hint": null,
+      "duration_s": 1.1736
+    },
+    {
+      "id": "V11",
+      "name": "degenerate frames",
+      "passed": true,
+      "warning": false,
+      "value": 0,
+      "threshold": "std>=0.01, top<=0.9",
+      "details": {
+        "frames": [
+          {
+            "frame": 0,
+            "lum_std": 0.25435,
+            "top_color_frac": 0.16
+          },
+          {
+            "frame": 90,
+            "lum_std": 0.27447,
+            "top_color_frac": 0.16
+          },
+          {
+            "frame": 180,
+            "lum_std": 0.29671,
+            "top_color_frac": 0.1493
+          },
+          {
+            "frame": 270,
+            "lum_std": 0.30913,
+            "top_color_frac": 0.1493
+          },
+          {
+            "frame": 360,
+            "lum_std": 0.31179,
+            "top_color_frac": 0.1493
+          },
+          {
+            "frame": 450,
+            "lum_std": 0.30478,
+            "top_color_frac": 0.16
+          },
+          {
+            "frame": 540,
+            "lum_std": 0.27517,
+            "top_color_frac": 0.1599
+          },
+          {
+            "frame": 630,
+            "lum_std": 0.24716,
+            "top_color_frac": 0.1599
+          },
+          {
+            "frame": 720,
+            "lum_std": 0.22863,
+            "top_color_frac": 0.1757
+          },
+          {
+            "frame": 810,
+            "lum_std": 0.21128,
+            "top_color_frac": 0.1819
+          },
+          {
+            "frame": 900,
+            "lum_std": 0.21667,
+            "top_color_frac": 0.1598
+          },
+          {
+            "frame": 990,
+            "lum_std": 0.23904,
+            "top_color_frac": 0.1599
+          },
+          {
+            "frame": 1080,
+            "lum_std": 0.25888,
+            "top_color_frac": 0.16
+          },
+          {
+            "frame": 1170,
+            "lum_std": 0.26173,
+            "top_color_frac": 0.16
+          },
+          {
+            "frame": 1260,
+            "lum_std": 0.24231,
+            "top_color_frac": 0.16
+          },
+          {
+            "frame": 1350,
+            "lum_std": 0.24375,
+            "top_color_frac": 0.1601
+          }
+        ],
+        "min_lum_std": 0.21128,
+        "max_top_color_frac": 0.1819
+      },
+      "fix_hint": null,
+      "duration_s": 1.1367
+    },
+    {
+      "id": "V12",
+      "name": "focal readability",
+      "passed": true,
+      "warning": true,
+      "value": 0.4059067368507385,
+      "threshold": "uncalibrated",
+      "details": {
+        "thumb_size": [
+          320,
+          180
+        ],
+        "max_block_std": 0.4059067368507385,
+        "max_block_xy": [
+          288,
+          72
+        ],
+        "mean_block_std": 0.0547880083322525
+      },
+      "fix_hint": null,
+      "duration_s": 0.0006
+    },
+    {
+      "id": "V13",
+      "name": "performance",
+      "passed": true,
+      "warning": false,
+      "value": 27.047,
+      "threshold": 120.0,
+      "details": {
+        "mean_ms": 27.047,
+        "frames": 12,
+        "base_size": [
+          480,
+          270
+        ],
+        "per_item_median_ms": {
+          "space": 0.034,
+          "stars": 0.087,
+          "planet": 3.675,
+          "satellite": 0.041,
+          "viewport": 0.0,
+          "console": 0.0,
+          "leds": 0.056,
+          "planet_glow": 6.985,
+          "vignette": 0.411
+        }
+      },
+      "fix_hint": null,
+      "duration_s": 0.5026
+    },
+    {
+      "id": "V14",
+      "name": "sandbox",
+      "passed": true,
+      "warning": false,
+      "value": "not_checked",
+      "threshold": "only jobs/<id>/ and assets/audio/ changed",
+      "details": {
+        "note": "path verification is done by the pipeline after each LLM call"
+      },
+      "fix_hint": null,
+      "duration_s": 0.0
+    }
+  ],
+  "engine_api_version": "1.0",
+  "git_sha": "8d66f1ac9e1a85ff641305beb1a20025436ae54e",
+  "created_at": "2026-09-17T01:00:14+00:00",
+  "job_id": "orbital_observatory",
+  "summary": "14/14 passed; warnings: V8, V12"
+}

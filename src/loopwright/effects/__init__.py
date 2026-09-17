@@ -9,9 +9,11 @@ Library effects live in this package's modules and register themselves with
 from __future__ import annotations
 
 import importlib
+import json
 import pkgutil
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Annotated, Any, ClassVar, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -184,8 +186,11 @@ def register_effect(
 _LOADED = False
 
 
+COSTS_FILE = Path(__file__).with_name("_costs.json")
+
+
 def load_library() -> None:
-    """Import every module in this package so decorators run."""
+    """Import every module in this package so decorators run; apply persisted costs."""
     global _LOADED
     if _LOADED:
         return
@@ -195,6 +200,18 @@ def load_library() -> None:
     for m in pkgutil.iter_modules(pkg.__path__):
         if not m.name.startswith("_"):
             importlib.import_module(f"loopwright.effects.{m.name}")
+    if COSTS_FILE.is_file():
+        for name, ms in json.loads(COSTS_FILE.read_text()).items():
+            if name in _REGISTRY:
+                _REGISTRY[name].cost_ms = float(ms)
+
+
+def save_costs() -> Path:
+    """Persist measured ``cost_ms`` (called by the perf test; ARCHITECTURE §7.7 auto-update)."""
+    load_library()
+    data = {k: _REGISTRY[k].cost_ms for k in sorted(_REGISTRY)}
+    COSTS_FILE.write_text(json.dumps(data, indent=2) + "\n")
+    return COSTS_FILE
 
 
 def get_effect(name: str) -> type[Effect] | type[PostFx]:
@@ -237,5 +254,6 @@ __all__ = [
     "list_effects",
     "load_library",
     "register_effect",
+    "save_costs",
     "set_cost",
 ]

@@ -20,6 +20,7 @@ from loopwright.effects import (
     PostFx,
     get_effect,
     list_effects,
+    save_costs,
     set_cost,
 )
 from loopwright.engine import SceneCtx, Stack
@@ -148,6 +149,7 @@ def test_perf(effect: str) -> None:
         worst = max(worst, ms)
         assert ms <= budget_ms, f"{effect}{params}: median {ms:.2f} ms > {budget_ms} ms"
     set_cost(effect, worst)
+    save_costs()
 
 
 @pytest.mark.slow

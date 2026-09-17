@@ -7,8 +7,26 @@ Registered effects, their stacks and parameters. Regenerate with `lw effects doc
 | Effect | Kind | Stacks | Cost (ms) | Summary |
 |---|---|---|---|---|
 | [`aperture_frame`](#aperture_frame) | layer | INTERIOR | 0.0 | Opaque hull around the aperture with a stepped bevel, optional rivets and mullions; transparent inside the opening. |
-| [`sky_gradient`](#sky_gradient) | layer | EXTERIOR_FAR | 0.0 | Vertical palette-ramp gradient (top to bottom), optionally banded or slowly drifting. |
-| [`starfield`](#starfield) | layer | EXTERIOR_FAR, EXTERIOR_MID | 0.0 | Static 1-px star points with periodic twinkle; a few bright plus-shaped stars. |
+| [`bloom_lite`](#bloom_lite) | post | POST | 6.8 | Stepped concentric glow rings around pixels brighter than a luminance threshold (binary dilation, no blur). |
+| [`camera_sway`](#camera_sway) | post | POST | 0.1 | Whole-pixel periodic shift of the frame (≤ 2 px) with edge replication; for vehicles only. |
+| [`caustics`](#caustics) | layer | EXTERIOR_FAR, EXTERIOR_MID, EXTERIOR_NEAR, INTERIOR | 3.8 | Periodic caustic light network: stepped-alpha ridges of a looped noise field drifting an integer number of tiles per loop (use with ADD/SCREEN). |
+| [`celestial_body`](#celestial_body) | layer | EXTERIOR_FAR, EXTERIOR_MID | 3.9 | Shaded sphere (planet/moon) with a hard-ish terminator, a periodic surface texture rotating rotation_cycles times per loop, optional atmosphere rim, night-side city lights and equatorial rings. |
+| [`fog_band`](#fog_band) | layer | EXTERIOR_MID, EXTERIOR_NEAR | 1.6 | Periodic drifting fog band from a looped noise field, with stepped alpha levels. |
+| [`glass_droplets`](#glass_droplets) | layer | GLASS | 0.2 | Rain droplets on the glass with a staggered lifecycle: grow, sit, slide leaving a fading trail, vanish; stepped alpha only. |
+| [`glass_reflection`](#glass_reflection) | layer | GLASS | 0.0 | Faint static interior reflection on the glass: diagonal bands, a pane outline or a soft stepped blob. |
+| [`indicator_leds`](#indicator_leds) | layer | INTERIOR | 0.1 | Small console LEDs blinking or breathing with integer cycle counts; optional one-ring stepped glow. |
+| [`interior_silhouettes`](#interior_silhouettes) | layer | INTERIOR | 0.0 | Static foreground prop silhouette (console edge, seat back, shelf, plant, sill or a sprite) filling a region, with an optional 1-px rim light along its top edge. |
+| [`light_shafts`](#light_shafts) | layer | EXTERIOR_FAR, EXTERIOR_MID, EXTERIOR_NEAR, INTERIOR | 2.3 | Slanted light shafts with stepped (banded) intensity that pulse through the ramp entries and optionally sway sideways (use with ADD/SCREEN). |
+| [`light_spill`](#light_spill) | layer | INTERIOR | 1.9 | Exterior light spilling onto the hull just outside the aperture: stepped falloff rings tinted by a sibling layer's color seen through the opening (SCREEN blend). |
+| [`moving_silhouette`](#moving_silhouette) | layer | EXTERIOR_FAR, EXTERIOR_MID, EXTERIOR_NEAR | 0.0 | A bank or inline sprite (satellite, whale, bird, train…) travelling from start to end along a line, arc or sine path during scheduled windows; transparent otherwise. |
+| [`particles`](#particles) | layer | EXTERIOR_FAR, EXTERIOR_MID, EXTERIOR_NEAR, GLASS, INTERIOR | 0.1 | Generic periodic particles: drifting, rising, falling, orbiting or wandering points with optional sway, twinkle and stepped glow rings. |
+| [`point_lights`](#point_lights) | layer | EXTERIOR_MID, EXTERIOR_NEAR, INTERIOR | 0.1 | Sparse 1–2 px lights with slow integer-cycle flicker or on/off blink; optionally attached to a silhouette_band so they ride its surface and scroll with it. |
+| [`rain_streaks`](#rain_streaks) | layer | EXTERIOR_NEAR | 0.4 | Slanted 1-px rain streaks falling in depth layers with integer traversals per loop. |
+| [`silhouette_band`](#silhouette_band) | layer | EXTERIOR_FAR, EXTERIOR_MID, EXTERIOR_NEAR | 2.2 | Procedural horizon silhouette (hills, forest, city, reef, dunes, mountains) that fills from its profile down to the frame bottom; periodic in tile_w so it scrolls seamlessly. |
+| [`sky_gradient`](#sky_gradient) | layer | EXTERIOR_FAR | 0.7 | Vertical palette-ramp gradient (top to bottom), dithered between ramp entries by default, optionally hard-banded or slowly drifting. |
+| [`starfield`](#starfield) | layer | EXTERIOR_FAR, EXTERIOR_MID | 0.1 | Static 1-px star points with periodic twinkle; a few bright plus-shaped stars. |
+| [`vignette`](#vignette) | post | POST | 0.5 | Stepped (banded) darkening toward the corners; bands are wide enough to quantize cleanly. |
+| [`water_surface`](#water_surface) | layer | EXTERIOR_MID, EXTERIOR_NEAR | 2.1 | Opaque water from a horizon row down: stepped depth bands, periodic ripple highlights and broken vertical reflections of bright sibling layers. |
 
 ## `aperture_frame`
 
@@ -54,14 +72,913 @@ Opaque hull around the aperture with a stepped bevel, optional rivets and mullio
 ]
 ```
 
+## `bloom_lite`
+
+Stepped concentric glow rings around pixels brighter than a luminance threshold (binary dilation, no blur).
+
+- **Kind:** post
+- **Stacks:** POST
+- **Tags:** bloom, glow, post
+- **Cost:** 6.8 ms/frame at 480×270 (measured by the perf test)
+
+### Params
+
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `threshold` | float (0.0 ≤ x ≤ 1.0) | `0.75` | Rec.709 luminance above which a pixel emits glow (0.7–0.85 keeps it to the brightest accents). |
+| `rings` | int (1 ≤ x ≤ 4) | `2` | Number of 1-px glow rings (2–3). |
+| `strength` | float (0.0 ≤ x ≤ 1.0) | `0.5` | Mix of the innermost ring; ring k gets strength·(1 − k/(rings+1)). |
+| `ramp` | str \| None | `null` | None = each ring is pushed toward the color of the bright pixel it surrounds; a ramp name = ring k mixes in that ramp's k-th lightest entry. |
+
+### Examples
+
+```json
+[
+  {
+    "threshold": 0.75,
+    "rings": 2,
+    "strength": 0.5
+  },
+  {
+    "threshold": 0.6,
+    "rings": 3,
+    "strength": 0.4,
+    "ramp": "city"
+  }
+]
+```
+
+## `camera_sway`
+
+Whole-pixel periodic shift of the frame (≤ 2 px) with edge replication; for vehicles only.
+
+- **Kind:** post
+- **Stacks:** POST
+- **Tags:** camera, motion, post, vehicle
+- **Cost:** 0.1 ms/frame at 480×270 (measured by the perf test)
+
+### Params
+
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `amplitude_px` | int (0 ≤ x ≤ 2) | `1` | Horizontal amplitude in whole base px (0–2; 1 is plenty). |
+| `cycles` | int (0 ≤ x) | `1` | Horizontal sway cycles per loop. |
+| `cycles_y` | int (0 ≤ x) | `2` | Vertical sway cycles per loop. |
+| `amplitude_y_px` | int (0 ≤ x ≤ 2) | `1` | Vertical amplitude in whole base px (0–2). |
+
+### Examples
+
+```json
+[
+  {
+    "amplitude_px": 1,
+    "cycles": 1,
+    "cycles_y": 2,
+    "amplitude_y_px": 1
+  },
+  {
+    "amplitude_px": 2,
+    "cycles": 3,
+    "amplitude_y_px": 0
+  }
+]
+```
+
+## `caustics`
+
+Periodic caustic light network: stepped-alpha ridges of a looped noise field drifting an integer number of tiles per loop (use with ADD/SCREEN).
+
+- **Kind:** layer
+- **Stacks:** EXTERIOR_FAR, EXTERIOR_MID, EXTERIOR_NEAR, INTERIOR
+- **Tags:** caustic, light, texture, underwater, water
+- **Cost:** 3.8 ms/frame at 480×270 (measured by the perf test)
+
+### Params
+
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `scale` | float (0.25 ≤ x ≤ 4.0) | `1.0` | Size of one noise tile in frame widths (1.0 = the pattern repeats every frame width; 0.5 = twice as fine, 2.0 = broad slow cells). |
+| `cycles` | int (0 ≤ x) | `2` | Drift: integer number of tile widths the network scrolls per loop (diagonally, right and down). 0 = no drift, the network only shimmers in place. |
+| `strength` | float (0.0 ≤ x ≤ 1.0) | `0.5` | Alpha of the brightest level; lower levels are strength·(level/steps). |
+| `region` | tuple[int, int, int, int] \| None | `null` | x0,y0,x1,y1 base-px box to draw in (half-open); None = whole frame. Everything outside is transparent. |
+| `ramp` | str | `"caustic"` | Palette ramp, dark → light; the top ``steps`` entries color the levels (lightest entry on the ridge center). |
+| `steps` | int (1 ≤ x ≤ 6) | `3` | Number of stepped intensity levels across a ridge (1 = flat lines). |
+| `octaves` | int (1 ≤ x ≤ 4) | `2` | Noise octaves: 1 = smooth wide cells, 3–4 = finer, busier network. |
+
+### Examples
+
+```json
+[
+  {
+    "scale": 1.0,
+    "cycles": 2,
+    "strength": 0.5,
+    "steps": 3
+  },
+  {
+    "scale": 0.5,
+    "cycles": 1,
+    "strength": 0.35,
+    "steps": 2,
+    "octaves": 3
+  },
+  {
+    "scale": 2.0,
+    "cycles": 0,
+    "strength": 0.6,
+    "region": [
+      60,
+      20,
+      420,
+      200
+    ]
+  }
+]
+```
+
+## `celestial_body`
+
+Shaded sphere (planet/moon) with a hard-ish terminator, a periodic surface texture rotating rotation_cycles times per loop, optional atmosphere rim, night-side city lights and equatorial rings.
+
+- **Kind:** layer
+- **Stacks:** EXTERIOR_FAR, EXTERIOR_MID
+- **Tags:** focal, moon, planet, slow, space
+- **Cost:** 3.9 ms/frame at 480×270 (measured by the perf test)
+
+### Params
+
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `center` | tuple[int, int] | `[240, 135]` | Disk centre in base px; may lie outside the frame so only part of the sphere is visible (e.g. a huge planet with its lower half off-frame). |
+| `radius` | int (4 ≤ x ≤ 4096) | `60` | Disk radius in base px (≥ 4). |
+| `rotation_cycles` | int (0 ≤ x) | `1` | Full surface rotations per loop (integer). 1 is a slow, seamless turn; 0 = static surface. |
+| `terminator_angle_deg` | float (-360.0 ≤ x ≤ 360.0) | `30.0` | Direction the light comes from, in degrees counter-clockwise from screen-right (0 = lit from the right, 90 = from the top, 180 = from the left). |
+| `ramp_day` | str | `"planet_day"` | Ramp for the lit side, dark (terminator) to light (subsolar point); its lightest entries also draw the atmosphere rim. |
+| `ramp_night` | str | `"planet_night"` | Ramp for the night side: entry 0 fills the dark, the lighter entries form a narrow twilight band next to the terminator. |
+| `atmosphere_rim` | bool | `false` | Draw a 1–2 px stepped bright rim along the lit limb from ramp_day's lightest entries. |
+| `city_lights` | bool | `false` | Sparse 1 px lights on the night side, only on 'land' texels, rotating with the surface. |
+| `city_ramp` | str | `"city"` | Ramp for city lights (its two lightest entries are used). |
+| `city_count` | int (0 ≤ x ≤ 5000) | `300` | Total number of city lights over the whole surface (roughly a quarter is visible on the night side at any time). |
+| `rings` | bool | `false` | Flat elliptical ring band around the equator, drawn behind the far half and in front of the near (lower) half. |
+| `ring_ramp` | str | `"planet_night"` | Ramp for the rings (lit side lighter entries). |
+| `texture_scale` | float (0.25 ≤ x ≤ 4.0) | `1.0` | Surface feature size multiplier: < 1 = more, smaller continents; > 1 = fewer, smoother features. |
+| `bands` | int (0 ≤ x ≤ 16) | `0` | 0 = noise texture (continents). > 0 = that many horizontal latitude bands (gas giant) blended with the noise. |
+
+### Examples
+
+```json
+[
+  {
+    "center": [
+      318,
+      236
+    ],
+    "radius": 170,
+    "rotation_cycles": 1,
+    "terminator_angle_deg": 32,
+    "ramp_day": "planet_day",
+    "ramp_night": "planet_night",
+    "city_lights": true,
+    "city_ramp": "city",
+    "atmosphere_rim": true
+  },
+  {
+    "center": [
+      90,
+      60
+    ],
+    "radius": 24,
+    "rotation_cycles": 2,
+    "terminator_angle_deg": 150
+  },
+  {
+    "center": [
+      200,
+      100
+    ],
+    "radius": 40,
+    "rings": true,
+    "bands": 6,
+    "texture_scale": 0.5,
+    "terminator_angle_deg": 60
+  }
+]
+```
+
+## `fog_band`
+
+Periodic drifting fog band from a looped noise field, with stepped alpha levels.
+
+- **Kind:** layer
+- **Stacks:** EXTERIOR_MID, EXTERIOR_NEAR
+- **Tags:** atmosphere, fog, mist, weather
+- **Cost:** 1.6 ms/frame at 480×270 (measured by the perf test)
+
+### Params
+
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `y_range` | tuple[int, int] | `[150, 230]` | Top and bottom row of the band, base px (half-open). |
+| `density` | float (0.0 ≤ x ≤ 1.0) | `0.5` | Max opacity inside the band (0..1). |
+| `drift_cycles` | int (0 ≤ x) | `1` | Horizontal drift cycles per loop (integer); 0 = billowing in place. |
+| `ramp` | str | `"fog"` | Palette ramp; brighter entries are used for denser fog. |
+| `scale` | float (0.25 ≤ x ≤ 4.0) | `1.0` | Size of the fog blobs: frame widths per noise tile (2.0 = twice as large and smoother, 0.5 = finer wisps). |
+| `steps` | int (1 ≤ x ≤ 8) | `3` | Number of stepped alpha levels between 0 and density. |
+| `octaves` | int (1 ≤ x ≤ 5) | `3` | Noise octaves (more = more detail). |
+
+### Examples
+
+```json
+[
+  {
+    "density": 0.35,
+    "drift_cycles": 1
+  },
+  {
+    "y_range": [
+      60,
+      120
+    ],
+    "drift_cycles": 2,
+    "scale": 0.5,
+    "steps": 2
+  },
+  {
+    "y_range": [
+      120,
+      180
+    ],
+    "density": 0.6,
+    "drift_cycles": 0,
+    "scale": 2.0,
+    "octaves": 2
+  }
+]
+```
+
+## `glass_droplets`
+
+Rain droplets on the glass with a staggered lifecycle: grow, sit, slide leaving a fading trail, vanish; stepped alpha only.
+
+- **Kind:** layer
+- **Stacks:** GLASS
+- **Tags:** droplets, glass, micro, rain, weather
+- **Cost:** 0.2 ms/frame at 480×270 (measured by the perf test)
+
+### Params
+
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `count` | int (1 ≤ x ≤ 300) | `30` | Number of droplets (1..300). |
+| `lifetime_frames` | int (0 < x) | `240` | Frames of one droplet lifecycle (grow 20 %, sit 30 %, slide 35 %, vanish 15 %); must divide N. Droplets are staggered deterministically. |
+| `trails` | bool | `true` | Leave a 1-px trail above a sliding droplet that fades in steps. |
+| `ramp` | str | `"glass"` | Palette ramp: entry 1 (or 0 for 3-entry ramps) tints the body, the lightest entry is the glint, entry 0 the trail. |
+| `region` | tuple[int, int, int, int] \| None | `null` | x0,y0,x1,y1 base-px box the droplets appear in (half-open); None = whole frame (the compositor clips to the aperture). |
+| `max_size` | 2 \| 3 \| 4 | `3` | Largest droplet body in px (each droplet picks 2..max_size). |
+| `slide_px` | int (0 ≤ x ≤ 100) | `20` | Maximum distance a droplet slides down during its life, base px (each droplet slides 50–100 % of this). 0 = droplets never slide. |
+
+### Examples
+
+```json
+[
+  {
+    "count": 30,
+    "lifetime_frames": 240,
+    "trails": true,
+    "max_size": 3,
+    "slide_px": 20
+  },
+  {
+    "count": 12,
+    "lifetime_frames": 480,
+    "trails": false,
+    "max_size": 4,
+    "slide_px": 0
+  },
+  {
+    "count": 60,
+    "lifetime_frames": 120,
+    "trails": true,
+    "max_size": 2,
+    "slide_px": 12
+  }
+]
+```
+
+## `glass_reflection`
+
+Faint static interior reflection on the glass: diagonal bands, a pane outline or a soft stepped blob.
+
+- **Kind:** layer
+- **Stacks:** GLASS
+- **Tags:** glass, interior, reflection, static
+- **Cost:** 0.0 ms/frame at 480×270 (measured by the perf test)
+
+### Params
+
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `strength` | float (0.0 ≤ x ≤ 1.0) | `0.15` | Peak alpha of the reflection (0.05–0.3 is subtle). |
+| `ramp` | str | `"hull"` | Palette ramp providing the tint color. |
+| `color_index` | int | `-1` | Ramp entry for the tint (negative counts from the light end). |
+| `pattern` | "bands" \| "panel" \| "soft" | `"bands"` | bands = 3–5 diagonal 1–2 px light streaks; panel = 1-px outline of a rectangular pane with a cross bar; soft = large elliptical blob in 3 stepped alpha levels. |
+| `region` | tuple[int, int, int, int] \| None | `null` | x0,y0,x1,y1 base-px box the reflection is confined to (half-open); None = whole frame (the compositor clips to the aperture). |
+
+### Examples
+
+```json
+[
+  {
+    "strength": 0.15,
+    "pattern": "bands",
+    "ramp": "hull"
+  },
+  {
+    "strength": 0.2,
+    "pattern": "panel",
+    "ramp": "hull",
+    "color_index": 2
+  },
+  {
+    "strength": 0.12,
+    "pattern": "soft",
+    "ramp": "hull"
+  }
+]
+```
+
+## `indicator_leds`
+
+Small console LEDs blinking or breathing with integer cycle counts; optional one-ring stepped glow.
+
+- **Kind:** layer
+- **Stacks:** INTERIOR
+- **Tags:** blink, interior, led, lights, micro
+- **Cost:** 0.1 ms/frame at 480×270 (measured by the perf test)
+
+### Params
+
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `count` | int (1 ≤ x ≤ 64) | `6` | Number of LEDs (clamped to what fits in region). |
+| `region` | tuple[int, int, int, int] \| None | `null` | x0,y0,x1,y1 base-px box the LEDs are placed in (half-open); None = bottom sixth of the frame. Put it on a console/hull surface, not over the aperture. |
+| `blink_cycles` | list[int (0 ≤ x)] (len 1..16) | `[3, 4, 6, 8]` | Integer cycles per loop; each LED takes one entry (round-robin, then shuffled). Small coprime values (3, 4, 6, 8) avoid a mechanical feel. 0 = that LED never changes. |
+| `ramp` | str | `"led"` | Palette ramp: entry 0 = LED off, last entry = LED on, entry 1 (or one below the current level) = glow ring. |
+| `size` | 1 \| 2 | `1` | LED side in base px (1×1 or 2×2). |
+| `duty` | float (0.05 ≤ x ≤ 0.95) | `0.5` | Blink mode: fraction of each cycle the LED is on. |
+| `glow` | bool | `true` | Draw one stepped ring (one ramp entry darker) around lit LEDs. |
+| `mode` | "blink" \| "breathe" | `"blink"` | blink = hard on/off with ``duty``; breathe = steps up and down through all ramp entries with a triangle wave. |
+| `layout` | "grid" \| "random" | `"grid"` | grid = evenly spaced rows/columns filling region; random = scattered on a coarse lattice (no overlaps). |
+
+### Examples
+
+```json
+[
+  {
+    "count": 9,
+    "region": [
+      60,
+      158,
+      200,
+      172
+    ],
+    "blink_cycles": [
+      3,
+      4,
+      6,
+      8
+    ],
+    "ramp": "led"
+  },
+  {
+    "count": 4,
+    "region": [
+      240,
+      160,
+      300,
+      176
+    ],
+    "mode": "breathe",
+    "blink_cycles": [
+      2,
+      3
+    ]
+  },
+  {
+    "count": 12,
+    "region": [
+      20,
+      150,
+      120,
+      180
+    ],
+    "layout": "random",
+    "size": 2,
+    "glow": false
+  }
+]
+```
+
+## `interior_silhouettes`
+
+Static foreground prop silhouette (console edge, seat back, shelf, plant, sill or a sprite) filling a region, with an optional 1-px rim light along its top edge.
+
+- **Kind:** layer
+- **Stacks:** INTERIOR
+- **Tags:** interior, prop, silhouette, static
+- **Cost:** 0.0 ms/frame at 480×270 (measured by the perf test)
+
+### Params
+
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `preset` | "console_edge" \| "seat_back" \| "shelf_edge" \| "plant" \| "sill" \| "custom" | `"console_edge"` | Shape family: console_edge = stepped desk edge with a few raised button blocks; seat_back = rounded headrest dome; shelf_edge = flat board with object bumps (bottles, books); plant = 3–5 leaf spikes from a pot; sill = flat board with 45° chamfered corners; custom = blit ``sprite`` as a silhouette at the region's top-left. |
+| `region` | tuple[int, int, int, int] \| None | `null` | x0,y0,x1,y1 base-px box the silhouette lives in (half-open). Shapes rise from the box bottom; solid fill continues down to y1, so make y1 the frame bottom for props resting on the lower edge. None = bottom sixth of the frame. |
+| `ramp` | str | `"hull"` | Palette ramp for the silhouette body. |
+| `color_index` | int (-7 ≤ x ≤ 6) | `0` | Ramp entry for the body (0 = darkest; negative counts from the light end). Keep it at the dark end so the prop reads as a silhouette. |
+| `rim_ramp` | str \| None | `null` | Ramp for the rim light along the top edge; None = no rim. Use the ramp of the light source outside (e.g. the planet's day ramp). |
+| `rim_index` | int (-7 ≤ x ≤ 6) | `-1` | Entry of rim_ramp used for the rim (default lightest). |
+| `rim_px` | int (1 ≤ x ≤ 4) | `1` | Rim thickness in base px (1 = classic pixel rim). |
+| `sprite` | str \| None | `null` | Sprite name (bank or inline-registered) for preset=custom; its mask is recolored with the body color and blitted at (x0, y0) of region. |
+| `detail` | float (0.0 ≤ x ≤ 1.0) | `0.5` | Amount of secondary shapes: 0 = bare (no buttons/objects, 3 leaves), 1 = busy (many buttons/objects, 5 leaves). |
+
+### Examples
+
+```json
+[
+  {
+    "preset": "console_edge",
+    "region": [
+      0,
+      150,
+      320,
+      180
+    ],
+    "rim_ramp": "planet_day"
+  },
+  {
+    "preset": "plant",
+    "region": [
+      230,
+      110,
+      300,
+      180
+    ],
+    "detail": 0.8
+  },
+  {
+    "preset": "custom",
+    "sprite": "train_distant",
+    "region": [
+      20,
+      160,
+      320,
+      180
+    ]
+  }
+]
+```
+
+## `light_shafts`
+
+Slanted light shafts with stepped (banded) intensity that pulse through the ramp entries and optionally sway sideways (use with ADD/SCREEN).
+
+- **Kind:** layer
+- **Stacks:** EXTERIOR_FAR, EXTERIOR_MID, EXTERIOR_NEAR, INTERIOR
+- **Tags:** forest, interior, light, rays, shafts, underwater
+- **Cost:** 2.3 ms/frame at 480×270 (measured by the perf test)
+
+### Params
+
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `count` | int (1 ≤ x ≤ 16) | `4` | Number of shafts, spread evenly with jitter over x_range. |
+| `x_range` | tuple[int, int] | `[0, 480]` | Columns [x0, x1) in base px where shaft tops are placed; may extend past the frame (shafts are clipped). |
+| `angle_deg` | float (-60.0 ≤ x ≤ 60.0) | `15.0` | Slant from vertical in degrees; positive leans right going down. |
+| `width_px` | int (1 ≤ x ≤ 80) | `10` | Horizontal width of a shaft, base px. |
+| `length_px` | int (4 ≤ x ≤ 1024) | `120` | Length in rows from y_top; individual shafts get 70–100 % of it. |
+| `pulse_cycles` | int (0 ≤ x) | `2` | Integer brightness pulses per loop; each shaft has its own phase offset. 0 = constant. |
+| `ramp` | str | `"shaft"` | Palette ramp, dark → light; the top ``steps`` entries color the intensity levels (lightest at the shaft center / pulse peak). |
+| `steps` | int (1 ≤ x ≤ 6) | `3` | Number of intensity bands across the shaft (edge darkest, center brightest); the pulse and the tail fade step through the same levels. |
+| `strength` | float (0.0 ≤ x ≤ 1.0) | `0.5` | Alpha of the brightest level; level l gets strength·l/steps. |
+| `y_top` | int (0 ≤ x) | `0` | Row where the shafts start, base px. |
+| `sway_px` | int (0 ≤ x ≤ 16) | `0` | Sideways sway amplitude in whole px (each shaft shifts left/right by up to this much). 0 = still. |
+| `sway_cycles` | int (0 ≤ x) | `1` | Integer sway cycles per loop. |
+
+### Examples
+
+```json
+[
+  {
+    "count": 4,
+    "x_range": [
+      80,
+      400
+    ],
+    "angle_deg": 15,
+    "width_px": 10,
+    "length_px": 140
+  },
+  {
+    "count": 6,
+    "x_range": [
+      0,
+      480
+    ],
+    "angle_deg": -25,
+    "width_px": 16,
+    "length_px": 200,
+    "steps": 4,
+    "strength": 0.35,
+    "sway_px": 3,
+    "sway_cycles": 2
+  },
+  {
+    "count": 2,
+    "x_range": [
+      120,
+      360
+    ],
+    "angle_deg": 0,
+    "width_px": 24,
+    "pulse_cycles": 1
+  }
+]
+```
+
+## `light_spill`
+
+Exterior light spilling onto the hull just outside the aperture: stepped falloff rings tinted by a sibling layer's color seen through the opening (SCREEN blend).
+
+- **Kind:** layer
+- **Stacks:** INTERIOR
+- **Tags:** aperture, glow, interior, light
+- **Cost:** 1.9 ms/frame at 480×270 (measured by the perf test)
+
+### Params
+
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `source_layer` | str \| None | `null` | Name of an exterior layer (e.g. the planet) whose colors inside the aperture drive the tint each frame. None = constant tint from the last entry of ``ramp`` (or the brightest palette color). |
+| `strength` | float (0.0 ≤ x ≤ 1.0) | `0.25` | Alpha of the innermost ring (0.15–0.35 is subtle). |
+| `falloff_px` | int (1 ≤ x ≤ 200) | `40` | Distance from the aperture edge where the spill ends. |
+| `steps` | int (1 ≤ x ≤ 8) | `4` | Number of stepped alpha rings. |
+| `ramp` | str \| None | `null` | Ramp whose nearest entry replaces the sampled source color; None = snap to the nearest palette color instead. |
+| `pulse_cycles` | int (0 ≤ x) | `0` | Slow ±20 % alpha pulse, integer cycles per loop; 0 = steady. |
+
+### Examples
+
+```json
+[
+  {
+    "strength": 0.22,
+    "falloff_px": 40,
+    "steps": 4
+  },
+  {
+    "strength": 0.3,
+    "falloff_px": 24,
+    "steps": 3,
+    "ramp": "city",
+    "pulse_cycles": 2
+  }
+]
+```
+
+## `moving_silhouette`
+
+A bank or inline sprite (satellite, whale, bird, train…) travelling from start to end along a line, arc or sine path during scheduled windows; transparent otherwise.
+
+- **Kind:** layer
+- **Stacks:** EXTERIOR_FAR, EXTERIOR_MID, EXTERIOR_NEAR
+- **Tags:** event, mover, scheduled, silhouette, sprite
+- **Cost:** 0.0 ms/frame at 480×270 (measured by the perf test)
+
+### Params
+
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `sprite` | str | `"satellite_small"` | Sprite name from the shared bank (satellite_small, whale, fish, bird, bird_flock, train_distant, airship) or one registered inline in setup. |
+| `path` | "line" \| "arc" \| "sine" | `"line"` | Trajectory: line = straight; arc = straight path bulging upward by amplitude_px at mid-travel; sine = straight path with a vertical sine wobble of amplitude_px and sine_cycles periods. |
+| `start` | tuple[int, int] | `[-20, 60]` | Sprite centre at the start of a pass, base px (may be off-frame so the sprite enters cleanly). |
+| `end` | tuple[int, int] | `[340, 50]` | Sprite centre at the end of a pass, base px (may be off-frame). |
+| `amplitude_px` | int (0 ≤ x ≤ 512) | `12` | Arc height / sine amplitude in base px. |
+| `sine_cycles` | int (1 ≤ x ≤ 64) | `2` | Number of sine periods along the whole path (path=sine). |
+| `schedule_count` | int (0 ≤ x ≤ 32) | `1` | Passes per loop (windows placed by P.schedule). 0 = never. |
+| `duration_frames` | int (1 ≤ x ≤ 100000) | `240` | Length of one pass in frames (≤ N). schedule_count × (duration + min_gap) must fit into N. |
+| `min_gap_frames` | int (0 ≤ x ≤ 100000) | `120` | Minimum frames between two passes (wrap-aware). |
+| `ramp` | str | `"hull"` | Ramp for the silhouette color. |
+| `color_index` | int (-7 ≤ x ≤ 6) | `0` | Ramp entry used as the flat silhouette color (negative = from the light end). Ignored when colored=True. |
+| `colored` | bool | `false` | True = use the sprite's own ramp colors (its ramps must exist in the palette); False = flat silhouette in ramp[color_index]. |
+| `flip_x` | bool \| None | `null` | Mirror the sprite horizontally. None = automatic: bank sprites face right, so they are flipped when end.x < start.x. |
+| `scale` | 1 \| 2 | `1` | Nearest-neighbour integer upscale of the sprite (1 or 2). |
+
+### Examples
+
+```json
+[
+  {
+    "sprite": "satellite_small",
+    "path": "line",
+    "start": [
+      40,
+      70
+    ],
+    "end": [
+      470,
+      44
+    ],
+    "schedule_count": 1,
+    "duration_frames": 240,
+    "min_gap_frames": 120
+  },
+  {
+    "sprite": "whale",
+    "path": "sine",
+    "start": [
+      360,
+      120
+    ],
+    "end": [
+      -60,
+      140
+    ],
+    "amplitude_px": 6,
+    "sine_cycles": 2,
+    "schedule_count": 1,
+    "duration_frames": 240,
+    "min_gap_frames": 100,
+    "scale": 2
+  },
+  {
+    "sprite": "bird_flock",
+    "path": "arc",
+    "start": [
+      -30,
+      90
+    ],
+    "end": [
+      350,
+      70
+    ],
+    "amplitude_px": 20,
+    "schedule_count": 2,
+    "duration_frames": 96,
+    "min_gap_frames": 60,
+    "color_index": 1
+  }
+]
+```
+
+## `particles`
+
+Generic periodic particles: drifting, rising, falling, orbiting or wandering points with optional sway, twinkle and stepped glow rings.
+
+- **Kind:** layer
+- **Stacks:** EXTERIOR_FAR, EXTERIOR_MID, EXTERIOR_NEAR, GLASS, INTERIOR
+- **Tags:** bubbles, dust, fireflies, micro, particles, plankton, snow, weather
+- **Cost:** 0.1 ms/frame at 480×270 (measured by the perf test)
+
+### Params
+
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `kind` | "drift" \| "rise" \| "fall" \| "orbit" \| "wander" | `"drift"` | Motion kind. drift = horizontal (rightwards) with vertical sway; rise = upwards with horizontal sway (bubbles); fall = downwards with horizontal sway (snow); orbit = small circles around fixed random centers; wander = smooth 2-D noise drift around a home position (dust, spores). |
+| `count` | int (1 ≤ x ≤ 1000) | `40` | Number of particles inside the region (1..1000). |
+| `speed_cycles` | int (0 ≤ x) | `1` | drift/rise/fall: full traversals of the region per loop (integer). Each particle uses an integer multiple 1..speed_spread of this. orbit: circles per loop. wander: base harmonic of the noise drift. 0 = static positions. |
+| `speed_spread` | int (1 ≤ x ≤ 8) | `2` | Per-particle speed multiples are drawn from 1..speed_spread (integers), giving depth variety. 1 = all particles at the same speed. |
+| `size` | 1 \| 2 \| 3 | `1` | Particle stamp: 1 = single pixel, 2 = 2×2 block, 3 = 3×3 plus. |
+| `glow_rings` | int (0 ≤ x ≤ 2) | `0` | Stepped concentric glow rings (0..2) around each particle, each one ramp entry darker than the core (no blur). |
+| `ramp` | str | `"star"` | Palette ramp, dark → light. Core uses the lightest entry (or the twinkle level), glow rings step down the ramp. |
+| `region` | tuple[int, int, int, int] \| None | `null` | x0,y0,x1,y1 base-px box the particles live in and wrap inside (half-open); None = whole frame. |
+| `wobble_px` | int (0 ≤ x ≤ 16) | `2` | Lateral sway amplitude in base px (drift: vertical; rise/fall: horizontal). 0 = straight paths. Ignored for orbit/wander. |
+| `wobble_cycles` | int (0 ≤ x) | `3` | Sway cycles per loop (integer); each particle has a random phase. |
+| `twinkle_cycles` | int (0 ≤ x) | `0` | Brightness cycles per loop (integer). Each particle steps through the ramp entries and is briefly invisible at the trough (fireflies). 0 = constant brightness. |
+| `orbit_radius_px` | int (1 ≤ x ≤ 64) | `6` | orbit only: maximum circle radius in base px (each particle draws a radius between 2 px and this). |
+| `wander_px` | int (1 ≤ x ≤ 128) | `12` | wander only: maximum excursion from the home position in base px. |
+
+### Examples
+
+```json
+[
+  {
+    "kind": "drift",
+    "count": 24,
+    "speed_cycles": 1,
+    "speed_spread": 2,
+    "twinkle_cycles": 3,
+    "glow_rings": 1,
+    "wobble_px": 3,
+    "wobble_cycles": 2,
+    "ramp": "star"
+  },
+  {
+    "kind": "fall",
+    "count": 120,
+    "speed_cycles": 2,
+    "speed_spread": 3,
+    "wobble_px": 2,
+    "wobble_cycles": 4,
+    "ramp": "star"
+  },
+  {
+    "kind": "rise",
+    "count": 30,
+    "size": 2,
+    "speed_cycles": 1,
+    "speed_spread": 2,
+    "wobble_px": 2,
+    "wobble_cycles": 3
+  },
+  {
+    "kind": "drift",
+    "count": 60,
+    "speed_cycles": 1,
+    "speed_spread": 1,
+    "glow_rings": 1,
+    "wobble_px": 1,
+    "wobble_cycles": 2
+  },
+  {
+    "kind": "wander",
+    "count": 50,
+    "speed_cycles": 1,
+    "wander_px": 10
+  }
+]
+```
+
+## `point_lights`
+
+Sparse 1–2 px lights with slow integer-cycle flicker or on/off blink; optionally attached to a silhouette_band so they ride its surface and scroll with it.
+
+- **Kind:** layer
+- **Stacks:** EXTERIOR_MID, EXTERIOR_NEAR, INTERIOR
+- **Tags:** city, flicker, lights, micro, windows
+- **Cost:** 0.1 ms/frame at 480×270 (measured by the perf test)
+
+### Params
+
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `count` | int (0 ≤ x ≤ 2000) | `12` | Number of lights. |
+| `region` | tuple[int, int, int, int] \| None | `null` | x0,y0,x1,y1 base-px box (half-open) to scatter lights in; None = whole frame. When attach_to is set only the y-range is used (x comes from the band). |
+| `ramp` | str | `"city"` | Palette ramp for the lights, dark to light; flicker steps through its entries, glow rings use darker entries. |
+| `flicker_cycles` | int (0 ≤ x) | `6` | Base flicker rate in integer cycles per loop; each light uses 1×, 2× or 3× this with a random phase offset. 0 = steady (no flicker, no blink). |
+| `blink_fraction` | float (0.0 ≤ x ≤ 1.0) | `0.2` | Share of lights that switch fully on/off (60 % duty) instead of flickering through the ramp. |
+| `size` | 1 \| 2 | `1` | Light size in base px (1×1 or 2×2). |
+| `glow_rings` | int (0 ≤ x ≤ 2) | `0` | Stepped glow rings around each light (0–2), each one ramp entry darker and at half the previous alpha. |
+| `attach_to` | str \| None | `null` | Name of a silhouette_band layer in the same scene. Lights are placed 1..depth_px rows below its surface, scroll with it and wrap with its tile. None = free placement inside region. |
+| `depth_px` | int (1 ≤ x ≤ 64) | `4` | When attached: maximum depth below the band surface (rows) a light may sit; each light picks 1..depth_px. |
+
+### Examples
+
+```json
+[
+  {
+    "count": 24,
+    "region": [
+      0,
+      100,
+      480,
+      150
+    ],
+    "flicker_cycles": 6,
+    "blink_fraction": 0.2
+  },
+  {
+    "count": 8,
+    "size": 2,
+    "glow_rings": 2,
+    "flicker_cycles": 3,
+    "blink_fraction": 0.0
+  },
+  {
+    "count": 40,
+    "flicker_cycles": 0,
+    "region": [
+      40,
+      120,
+      440,
+      160
+    ]
+  }
+]
+```
+
+## `rain_streaks`
+
+Slanted 1-px rain streaks falling in depth layers with integer traversals per loop.
+
+- **Kind:** layer
+- **Stacks:** EXTERIOR_NEAR
+- **Tags:** micro, rain, weather
+- **Cost:** 0.4 ms/frame at 480×270 (measured by the perf test)
+
+### Params
+
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `density` | float (0.0 ≤ x ≤ 0.05) | `0.004` | Streaks per pixel of the region (0.001 sparse drizzle … 0.01 heavy). |
+| `angle_deg` | float (-45.0 ≤ x ≤ 45.0) | `12.0` | Streak angle from vertical in degrees; positive slants the fall towards +x (right). |
+| `speed_cycles` | int (0 ≤ x) | `24` | Region-height traversals per loop of the nearest layer (integer); farther layers use proportionally fewer (rounded, ≥ 1). 0 = frozen streaks. |
+| `length_px` | int (1 ≤ x ≤ 32) | `6` | Streak length in base px for the nearest layer. |
+| `ramp` | str | `"rain"` | Palette ramp; the nearest layer uses entry color_index. |
+| `color_index` | int | `-1` | Ramp entry of the nearest layer (negative counts from the light end); each farther layer is one entry darker (clamped at entry 0). |
+| `region` | tuple[int, int, int, int] \| None | `null` | x0,y0,x1,y1 base-px box the rain fills and wraps inside (half-open); None = whole frame. |
+| `layers` | int (1 ≤ x ≤ 3) | `2` | Depth layers (1..3); streaks are spread evenly across them. |
+
+### Examples
+
+```json
+[
+  {
+    "density": 0.004,
+    "angle_deg": 12,
+    "speed_cycles": 24,
+    "length_px": 6,
+    "layers": 2
+  },
+  {
+    "density": 0.002,
+    "angle_deg": 20,
+    "speed_cycles": 16,
+    "length_px": 4,
+    "layers": 3
+  },
+  {
+    "density": 0.008,
+    "angle_deg": 0,
+    "speed_cycles": 36,
+    "length_px": 8,
+    "layers": 1
+  }
+]
+```
+
+## `silhouette_band`
+
+Procedural horizon silhouette (hills, forest, city, reef, dunes, mountains) that fills from its profile down to the frame bottom; periodic in tile_w so it scrolls seamlessly.
+
+- **Kind:** layer
+- **Stacks:** EXTERIOR_FAR, EXTERIOR_MID, EXTERIOR_NEAR
+- **Tags:** horizon, landscape, parallax, scroll, silhouette
+- **Cost:** 2.2 ms/frame at 480×270 (measured by the perf test)
+
+### Params
+
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `profile` | "hills" \| "forest" \| "city" \| "reef" \| "dunes" \| "mountains" | `"hills"` | Shape family: hills (smooth), mountains (sharp ridges), dunes (very smooth, asymmetric), forest (hills with a 1–3 px jagged tree-top edge), city (flat-topped buildings of random width/height with occasional 1 px antennas), reef (blobby lumps). |
+| `ramp` | str | `"hull"` | Palette ramp the band's colors are taken from. |
+| `color_index` | int (-7 ≤ x ≤ 6) | `0` | Ramp entry for the body fill (0 = darkest; negative counts from the light end). |
+| `edge_index` | int (-7 ≤ x ≤ 6) \| None | `null` | Optional ramp entry for a 1 px highlight along the top edge of the profile (use a lighter entry than color_index). None = no edge. |
+| `y_base` | int | `150` | Baseline row in base px; the profile rises up to `height` px above it and the band fills from the profile down to y_bottom / the frame bottom. |
+| `y_bottom` | int \| None | `null` | Row (exclusive) where the fill stops, base px. None = frame bottom (or the region's bottom). |
+| `height` | int (1 ≤ x ≤ 1024) | `40` | Maximum profile height above y_base, base px. |
+| `detail` | float (0.0 ≤ x ≤ 1.0) | `0.5` | Roughness 0..1: more harmonics / jaggedness / narrower buildings. |
+| `tile_w` | int (8 ≤ x ≤ 4096) | `480` | Period of the profile in base px. The profile repeats every tile_w columns, so scrolling wraps invisibly; use ≥ the frame width for no visible repeat. |
+| `cycles` | int (0 ≤ x) | `0` | Scroll speed: number of full tile_w wraps per loop (integer). 0 = static. Far bands 1, mid 2–3, near 4–8 for parallax. |
+| `direction` | "left" \| "right" | `"left"` | Direction the landscape moves on screen when cycles > 0. |
+| `region` | tuple[int, int, int, int] \| None | `null` | x0,y0,x1,y1 base-px box (half-open) the band is clipped to; None = whole frame. |
+
+### Examples
+
+```json
+[
+  {
+    "profile": "mountains",
+    "y_base": 120,
+    "height": 50,
+    "cycles": 1,
+    "tile_w": 640
+  },
+  {
+    "profile": "city",
+    "y_base": 140,
+    "height": 36,
+    "detail": 0.6,
+    "cycles": 0,
+    "edge_index": 2
+  },
+  {
+    "profile": "forest",
+    "y_base": 160,
+    "height": 24,
+    "cycles": 3,
+    "direction": "right"
+  }
+]
+```
+
 ## `sky_gradient`
 
-Vertical palette-ramp gradient (top to bottom), optionally banded or slowly drifting.
+Vertical palette-ramp gradient (top to bottom), dithered between ramp entries by default, optionally hard-banded or slowly drifting.
 
 - **Kind:** layer
 - **Stacks:** EXTERIOR_FAR
 - **Tags:** background, gradient, sky, static
-- **Cost:** 0.0 ms/frame at 480×270 (measured by the perf test)
+- **Cost:** 0.7 ms/frame at 480×270 (measured by the perf test)
 
 ### Params
 
@@ -71,7 +988,8 @@ Vertical palette-ramp gradient (top to bottom), optionally banded or slowly drif
 | `stops` | list[float (0.0 ≤ x ≤ 1.0)] (len 2..2) | `[0.0, 1.0]` | Ramp positions [top, bottom] in 0..1 (0 = darkest entry, 1 = lightest). stops=[a, b] puts ramp position a on the top row and b on the bottom row, linearly in between; a > b makes the sky lighter at the top. Use a narrow range (e.g. [0.0, 0.5]) to keep the sky dark. |
 | `drift_cycles` | int (0 ≤ x) | `0` | Vertical drift of the whole gradient: integer cycles per loop of a ±drift_px sine shift in whole rows. 0 = static (default). |
 | `drift_px` | int (0 ≤ x ≤ 64) | `4` | Drift amplitude in base px when drift_cycles > 0. |
-| `banding` | int (0 ≤ x ≤ 64) | `0` | 0 = smooth (one band per ramp entry). >0 = quantize the gradient into this many horizontal bands before shading (stepped sky, e.g. 3–6). |
+| `banding` | int (0 ≤ x ≤ 64) | `0` | 0 = smooth (one band per ramp entry). >0 = quantize the gradient into this many horizontal bands before shading (stepped sky, e.g. 3–6). Any value > 0 forces hard bands (no dither). |
+| `dither` | bool | `true` | True (default): interpolate between ramp entries so the compositor's fixed ordered dither draws a classic dithered transition between bands (needs render.dither_strength > 0, typically 0.2–0.4). False: hard bands, each row snapped to the nearest ramp entry. Ignored (treated as False) when banding > 0. |
 
 ### Examples
 
@@ -83,6 +1001,14 @@ Vertical palette-ramp gradient (top to bottom), optionally banded or slowly drif
       0.0,
       1.0
     ]
+  },
+  {
+    "ramp": "void",
+    "stops": [
+      0.0,
+      1.0
+    ],
+    "dither": false
   },
   {
     "ramp": "void",
@@ -111,7 +1037,7 @@ Static 1-px star points with periodic twinkle; a few bright plus-shaped stars.
 - **Kind:** layer
 - **Stacks:** EXTERIOR_FAR, EXTERIOR_MID
 - **Tags:** micro, night, sky, space, stars
-- **Cost:** 0.0 ms/frame at 480×270 (measured by the perf test)
+- **Cost:** 0.1 ms/frame at 480×270 (measured by the perf test)
 
 ### Params
 
@@ -149,6 +1075,96 @@ Static 1-px star points with periodic twinkle; a few bright plus-shaped stars.
     "density": 0.001,
     "twinkle_cycles": 0,
     "bright_fraction": 0.3
+  }
+]
+```
+
+## `vignette`
+
+Stepped (banded) darkening toward the corners; bands are wide enough to quantize cleanly.
+
+- **Kind:** post
+- **Stacks:** POST
+- **Tags:** post, static, vignette
+- **Cost:** 0.5 ms/frame at 480×270 (measured by the perf test)
+
+### Params
+
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `strength` | float (0.0 ≤ x ≤ 1.0) | `0.3` | Darkening at the outermost band (0.2–0.4 typical). |
+| `steps` | int (1 ≤ x ≤ 8) | `4` | Number of darkening bands between ``radius`` and the corner (reduced automatically so each band is ≥ 8 px wide). |
+| `radius` | float (0.0 ≤ x ≤ 0.95) | `0.75` | Fraction of the half-diagonal (ellipse) or half-size (rect) where darkening starts; larger = only the corners. |
+| `shape` | "ellipse" \| "rect" | `"ellipse"` | ellipse = elliptical bands touching the corners; rect = rectangular bands along all four edges. |
+
+### Examples
+
+```json
+[
+  {
+    "strength": 0.3
+  },
+  {
+    "strength": 0.45,
+    "steps": 3,
+    "radius": 0.6,
+    "shape": "rect"
+  }
+]
+```
+
+## `water_surface`
+
+Opaque water from a horizon row down: stepped depth bands, periodic ripple highlights and broken vertical reflections of bright sibling layers.
+
+- **Kind:** layer
+- **Stacks:** EXTERIOR_MID, EXTERIOR_NEAR
+- **Tags:** horizon, lake, reflection, ripple, sea, water
+- **Cost:** 2.1 ms/frame at 480×270 (measured by the perf test)
+
+### Params
+
+| Param | Type | Default | Description |
+|---|---|---|---|
+| `horizon_y` | int (0 ≤ x) | `140` | Row of the water line, base px. The surface fills from this row down to the bottom of the region (or the frame). Keep it off the exact vertical center. |
+| `ripple_cycles` | int (0 ≤ x) | `2` | How many times per loop the ripple shimmer runs through its looped noise volume (and the swell rises/falls). 0 = frozen surface. 1–3 is calm. |
+| `ramp` | str | `"water"` | Palette ramp, dark → light: the lower half shades the depth bands (entry 0 at the bottom), the upper entries draw ripple highlights and reflections. |
+| `reflect_layers` | list[str] | `[]` | Names of sibling layers (e.g. a moon, city lights) whose bright pixels ABOVE horizon_y are mirrored below it as broken vertical light columns. Empty = no reflections. |
+| `column_break_px` | int (1 ≤ x ≤ 16) | `3` | Height in px of the on/off segments that break reflected light columns; the pattern scrolls with the ripple phase. |
+| `swell_px` | int (0 ≤ x ≤ 8) | `1` | Amplitude in whole rows of the vertical shimmer (the highlight pattern rises and falls by this much per ripple cycle). 0 = none. |
+| `bands` | int (1 ≤ x ≤ 8) | `4` | Number of stepped depth bands from the horizon (mid ramp entry) to the bottom (ramp entry 0); more bands than dark entries just repeat colors. |
+| `region` | tuple[int, int, int, int] \| None | `null` | x0,y0,x1,y1 base-px box the water is confined to (half-open); None = whole frame. Water occupies rows max(horizon_y, y0) .. y1. |
+| `highlight_density` | float (0.0 ≤ x ≤ 0.15) | `0.04` | Fraction of water pixels lit by 1-px ripple highlights on average (0.01 rare glints … 0.08 choppy). |
+| `reflect_stretch` | int (1 ≤ x ≤ 4) | `1` | Vertical stretch of reflections: each source row above the horizon is mirrored into this many water rows (1 = plain mirror; 2–3 turns point lights into elongated columns). |
+
+### Examples
+
+```json
+[
+  {
+    "horizon_y": 150,
+    "ripple_cycles": 2,
+    "bands": 4
+  },
+  {
+    "horizon_y": 120,
+    "ripple_cycles": 1,
+    "swell_px": 0,
+    "bands": 3,
+    "highlight_density": 0.02
+  },
+  {
+    "horizon_y": 160,
+    "ripple_cycles": 3,
+    "column_break_px": 2,
+    "region": [
+      0,
+      100,
+      480,
+      270
+    ],
+    "highlight_density": 0.08,
+    "reflect_stretch": 2
   }
 ]
 ```

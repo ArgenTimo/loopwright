@@ -60,3 +60,27 @@ Consequence: every subprocess runs in its own session and is killed as a group; 
 ### D-013 · 2026-09-16 · V7 also passes when the seam step is no larger than the largest sampled consecutive step
 Why: the M1 DoD scene (sky + twinkling stars + frame) closed exactly (V6, φ=1.0 probe identical) yet failed `seam ≤ 1.5 × median`: per-frame changes are a handful of discrete star flips, so the median is 1 flip and the seam step happened to be 4 — a value that also occurs mid-loop. A real seam (a non-closing layer) is far larger than any consecutive step. Alternative rejected: raising `seam_ratio_max` (would let real small seams through on busy scenes).
 Consequence: `check.json` V7 details include `max_pair_diff`; the rule is `ratio ≤ seam_ratio_max OR seam ≤ max(consecutive)`; a static scene (median 0) passes only with a zero seam.
+
+### D-014 · 2026-09-16 · Effect params clamp or default rather than raise where the schema cannot express the constraint
+Why: the generic contract suite feeds schema-random parameter sets; cross-field constraints (color_index vs ramp length, lifetimes vs N, LED count vs region) either raise `EffectParamError` at setup (skipped by the suite) or clamp. Decided: index-like params clamp into the ramp (`interior_silhouettes`, `indicator_leds`), `silhouette_band`/`moving_silhouette` range-check `color_index` and raise, `DivisorFrames` always raise, `moving_silhouette` defaults are 240/120 frames so defaults fit the smallest N (480). Regions default to `None` (= sensible sub-box) so every effect instantiates with no params.
+Consequence: authors get a clear error only for the invariant-relevant mistakes; cosmetic overshoots are silently clamped and documented in the field descriptions.
+
+### D-015 · 2026-09-16 · Rain motion angle is quantized to integer width-traversals per loop
+Why: a streak flowing at an arbitrary angle on a wrapping region cannot close: each re-entry shifts x by a non-integer fraction of the width. `rain_streaks` moves by `(kx·w, ky·h)` per loop with integer `kx = round(ky·h·tan(angle)/w)`; the stamp keeps the requested visual angle. Alternative rejected: fractional wrap with a hidden seam.
+Consequence: effective flow angle differs slightly per depth layer (natural parallax); very small `speed_cycles` degrade to vertical motion.
+
+### D-016 · 2026-09-16 · Particle kinds: drift/rise/fall wrap inside the region, orbit/wander never leave it
+Why: circles or noise excursions crossing the region edge reappeared on the far side (visible pop). Orbit centres are inset by the radius and wander homes by the excursion. Alternative rejected: clipping (particles vanish at the edge — also a pop).
+Consequence: `orbit_radius_px` / `wander_px` are capped by the region size at setup.
+
+### D-017 · 2026-09-16 · Cross-layer effects set up their sibling early when it appears later in build order
+Why: `point_lights.attach_to` needs the band's profile at setup; `setup` is deterministic and idempotent, so calling `band.setup(sc)` early (and again in `setup_items`) yields identical state. Alternative rejected: enforcing list order (fragile for LLM-authored scenes).
+Consequence: sibling `setup` must stay idempotent (a contract test covers the two-instance determinism; the attached-lights test covers both orders).
+
+### D-018 · 2026-09-16 · Planet shading is discrete: sea by Lambert steps, land exactly one ramp entry lighter
+Why: continuous-texture shading washed out at 4 ramp levels. `celestial_body` rotates its texture by whole texels via `P.scroll` (stepped, monotonic, seamless), night side is `ramp_night[0]` plus a twilight band, city lights are 1-px dots on night-side land that rotate with the surface.
+Consequence: the planet reads as pixel art rather than a shaded render; `bands > 0` blends latitude bands into the noise for gas giants.
+
+### D-019 · 2026-09-16 · Vignette auto-reduces its step count so every band is ≥ 8 px; light_spill samples 24 px inside the aperture edge
+Why: thin vignette bands quantize into visible rings; narrow spill sampling ignores the actual light near the opening. Both are constants (`MIN_BAND_PX`, `SAMPLE_PX`) rather than params to keep the authoring surface small.
+Consequence: at 320×180 with large `radius` the vignette may collapse to a single band; the golden call (480×270, strength 0.3) keeps 4.

@@ -1,0 +1,23 @@
+{
+  "aperture_frame": 0.0,
+  "bloom_lite": 6.78,
+  "camera_sway": 0.12,
+  "caustics": 3.84,
+  "celestial_body": 3.85,
+  "fog_band": 1.6,
+  "glass_droplets": 0.24,
+  "glass_reflection": 0.0,
+  "indicator_leds": 0.08,
+  "interior_silhouettes": 0.0,
+  "light_shafts": 2.34,
+  "light_spill": 1.91,
+  "moving_silhouette": 0.03,
+  "particles": 0.14,
+  "point_lights": 0.11,
+  "rain_streaks": 0.4,
+  "silhouette_band": 2.24,
+  "sky_gradient": 0.68,
+  "starfield": 0.09,
+  "vignette": 0.5,
+  "water_surface": 2.1
+}

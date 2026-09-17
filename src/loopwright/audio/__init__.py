@@ -9,7 +9,7 @@ from loopwright.audio.ctx import AudioCtx
 __all__ = ["AudioCtx", "Filter", "Mix", "Modulator", "Source", "Track"]
 
 
-def __getattr__(name: str):
+def __getattr__(name: str) -> Any:
     # Lazy re-exports so importing the package never pulls scipy/soundfile until needed.
     lazy = {
         "SynthNoise": "loopwright.audio.sources",

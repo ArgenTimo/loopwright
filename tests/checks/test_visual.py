@@ -287,10 +287,17 @@ def test_good_scene_passes_and_writes_report(tmp_path: Path) -> None:
         assert c[cid].passed, (cid, c[cid].fix_hint, c[cid].details)
         assert not c[cid].warning, cid
     assert rep.passed is True and rep.failed_ids() == []
-    # warnings with the default (uncalibrated) config
-    assert c["V8"].passed and c["V8"].warning and c["V8"].threshold == "uncalibrated"
-    assert c["V12"].passed and c["V12"].warning and c["V12"].threshold == "uncalibrated"
-    assert rep.warning_ids() == ["V8", "V12"]
+    # calibrated defaults (D-023): V8 inside the focus band, V12 above its threshold → no warnings
+    assert c["V8"].passed and not c["V8"].warning and c["V8"].details["band"] == [1e-06, 0.00049]
+    assert c["V12"].passed and not c["V12"].warning and c["V12"].threshold == 0.2
+    assert rep.warning_ids() == []
+    # an uncalibrated config (band 0,0 / threshold 0) turns both into "uncalibrated" warnings
+    uncal = Config()
+    uncal.checks.motion_band["focus"] = (0.0, 0.0)
+    uncal.checks.focal_min_contrast = 0.0
+    cu = _by_id(run_visual_checks(job, uncal, ids={"V8", "V12"}, write=False))
+    assert cu["V8"].passed and cu["V8"].warning and cu["V8"].threshold == "uncalibrated"
+    assert cu["V12"].passed and cu["V12"].warning and cu["V12"].threshold == "uncalibrated"
     # values / thresholds / details
     assert c["V3"].value == 3 and c["V3"].threshold == 3
     assert [ly["name"] for ly in c["V3"].details["layers"]] == ["bg", "dot", "frame"]

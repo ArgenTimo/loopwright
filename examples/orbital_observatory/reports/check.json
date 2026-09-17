@@ -15,7 +15,7 @@
         "purpose": "focus"
       },
       "fix_hint": null,
-      "duration_s": 0.0005
+      "duration_s": 0.0004
     },
     {
       "id": "V2",
@@ -81,7 +81,7 @@
         ]
       },
       "fix_hint": null,
-      "duration_s": 0.1956
+      "duration_s": 0.1993
     },
     {
       "id": "V4",
@@ -108,7 +108,7 @@
         "processes": 2
       },
       "fix_hint": null,
-      "duration_s": 1.2404
+      "duration_s": 1.2648
     },
     {
       "id": "V6",
@@ -132,7 +132,7 @@
         }
       },
       "fix_hint": null,
-      "duration_s": 0.3077
+      "duration_s": 0.3076
     },
     {
       "id": "V7",
@@ -148,22 +148,26 @@
         "pairs": 64
       },
       "fix_hint": null,
-      "duration_s": 2.5477
+      "duration_s": 2.5724
     },
     {
       "id": "V8",
       "name": "motion calm",
       "passed": true,
-      "warning": true,
+      "warning": false,
       "value": 0.00016189632013308142,
-      "threshold": "uncalibrated",
+      "threshold": "[1e-06, 0.00049]",
       "details": {
         "purpose": "focus",
         "pairs": 64,
-        "max_pair_diff": 0.0005616717971861362
+        "max_pair_diff": 0.0005616717971861362,
+        "band": [
+          1e-06,
+          0.00049
+        ]
       },
       "fix_hint": null,
-      "duration_s": 0.0045
+      "duration_s": 0.0046
     },
     {
       "id": "V9",
@@ -181,7 +185,7 @@
         "windows": 16
       },
       "fix_hint": null,
-      "duration_s": 1.2764
+      "duration_s": 1.2732
     },
     {
       "id": "V10",
@@ -213,7 +217,7 @@
         ]
       },
       "fix_hint": null,
-      "duration_s": 1.0933
+      "duration_s": 1.0733
     },
     {
       "id": "V11",
@@ -309,15 +313,15 @@
         "max_top_color_frac": 0.1829
       },
       "fix_hint": null,
-      "duration_s": 1.0783
+      "duration_s": 1.0525
     },
     {
       "id": "V12",
       "name": "focal readability",
       "passed": true,
-      "warning": true,
+      "warning": false,
       "value": 0.3978073298931122,
-      "threshold": "uncalibrated",
+      "threshold": 0.2,
       "details": {
         "thumb_size": [
           320,
@@ -331,37 +335,37 @@
         "mean_block_std": 0.03654511272907257
       },
       "fix_hint": null,
-      "duration_s": 0.0006
+      "duration_s": 0.0005
     },
     {
       "id": "V13",
       "name": "performance",
       "passed": true,
       "warning": false,
-      "value": 18.964,
+      "value": 18.756,
       "threshold": 120.0,
       "details": {
-        "mean_ms": 18.964,
+        "mean_ms": 18.756,
         "frames": 12,
         "base_size": [
           480,
           270
         ],
         "per_item_median_ms": {
-          "space": 0.032,
-          "stars": 0.08,
-          "planet": 1.956,
-          "satellite": 0.046,
+          "space": 0.033,
+          "stars": 0.081,
+          "planet": 1.989,
+          "satellite": 0.042,
           "viewport": 0.0,
           "planet_glow": 0.0,
           "console": 0.0,
           "seat": 0.0,
           "leds": 0.055,
-          "vignette": 3.408
+          "vignette": 3.396
         }
       },
       "fix_hint": null,
-      "duration_s": 0.3223
+      "duration_s": 0.3195
     },
     {
       "id": "V14",
@@ -378,8 +382,8 @@
     }
   ],
   "engine_api_version": "1.0",
-  "git_sha": "3cfdf176ed29ea74ed04ba570e862eedbcaba94d",
-  "created_at": "2026-09-17T01:27:15+00:00",
+  "git_sha": "008c03f9708d987d2119de7f254fa9ee88d919b6",
+  "created_at": "2026-09-17T05:52:14+00:00",
   "job_id": "orbital_observatory",
-  "summary": "14/14 passed; warnings: V8, V12"
+  "summary": "14/14 passed"
 }

@@ -20,9 +20,9 @@ true_peak_dbtp = -1.5
 
 [checks]
 seam_ratio_max = 1.5
-motion_band = { sleep = [0.0, 0.0], focus = [0.0, 0.0], relax = [0.0, 0.0] }   # CALIBRATED in M2 (see DECISIONS.md)
+motion_band = { sleep = [1e-6, 0.00026], focus = [1e-6, 0.00049], relax = [1e-6, 0.00254] }   # calibrated 2026-09-17, D-023
 photosens_pixel_frac = 0.05
-focal_min_contrast = 0.0                # CALIBRATED in M2 (see DECISIONS.md); 0 = warning only
+focal_min_contrast = 0.20               # calibrated 2026-09-17, D-023 (V12 is warning-only)
 critic_max_rounds = 3
 
 [dedup]

@@ -52,15 +52,21 @@ DoD: 8 h golden audio renders streaming < 1 GB RSS; all §8.5 checks pass.
 - [ ] slice: golden scene audio.py
 Known issues:
 
-## M2 — Effect library v1 + golden scene        status: in progress
+## M2 — Effect library v1 + golden scene        status: done (2026-09-17)
 DoD: All library tests green; golden scene passes all visual checks; `docs/EFFECTS.md` generated; V8/V12 calibrated (method in DECISIONS.md).
-- [x] engine: sibling lookup for cross-layer refs (`point_lights.attach_to`, `light_spill.source_layer`, `water_surface.reflect_layers`)
-- [x] all 21 library effects registered with contract tests (defaults, EXAMPLES, schema-random sets; purity/closure/shape/determinism/perf), persisted `cost_ms` (`effects/_costs.json`), `docs/EFFECTS.md` regenerated
-- [x] golden scene spec.json (examples/orbital_observatory, validated) + golden image test scaffold (tests/golden, `--update-golden`)
-- [ ] golden scene scene.py + render-critic iterations until overall ≥ 8; store goldens — rounds: G1 overall 6 → G2 overall 7 → G3 pending (fixes: planet illumination param + darker/warmer day ramp, clustered city lights, directional palette-exact light_spill, palette-snapping vignette, console preset, rivet_size)
-- [ ] V8 motion band + V12 focal threshold calibration (method + numbers in DECISIONS.md)
-- [ ] docs sync: EFFECTS.md regenerated, SCENE_AUTHORING §5/§14 vs real param names (api-contract-sync)
-Known issues:
+- [x] engine: sibling lookup for cross-layer refs; palette-exact vignette; `illumination`, `inner_px`, `rivet_size`, clustered city lights added during the critic loop
+- [x] all 21 library effects (§7.7 table complete) with contract tests (defaults, EXAMPLES, 3 schema-random sets → shape/purity/closure/two-instance + cross-process determinism/schema/perf), persisted `cost_ms` (`effects/_costs.json`, max 6.8 ms bloom_lite, planet 3.5 ms), `docs/EFFECTS.md` regenerated
+- [x] golden scene `examples/orbital_observatory/` (spec.json + scene/scene.py, 10 layers) — render-critic rounds (fresh session each): G1 overall 6 → G2 7 → G3 7 → **G4 8, all scores ≥ 7, verdict pass**; goldens stored in tests/golden/orbital_observatory (8 keyframes, exact-match test + all-checks test)
+- [x] V8 motion bands + V12 threshold calibrated (scripts/calibrate_checks.py, D-023): sleep ≤ 2.6e-4, focus ≤ 4.9e-4, relax ≤ 2.54e-3 (floor 1e-6), focal_min_contrast 0.20
+- [x] docs sync: SCENE_AUTHORING §14 now embeds the real spec.json/scene.py, §5 notes the smooth_loop_noise key rule; EFFECTS.md regenerated
+Gate: ruff ok · format ok · mypy ok (17 files) · `lw effects doc --check` ok · pytest 1290 passed, 20 skipped (schema-random sets rejected by cross-field checks) in 104 s incl. slow/golden/perf
+DoD evidence: `uv run lw check examples/orbital_observatory --visual` → 14/14 passed, no warnings (V8 1.6e-4 in [1e-6, 4.9e-4], V12 0.40 ≥ 0.20, draw 19 ms/frame); `uv run pytest -m golden` → 9 passed; critic G4 JSON in the session log (scores composition 8, readability 8, palette 8, motion_calm 8, pixel_integrity 8, concept_fidelity 9, atmosphere 7)
+Not verified automatically: the loop in motion (only sheets and keyframes were judged); taste beyond the rubric.
+Known issues carried forward:
+- Critic G4 minor hints not applied (D-024): tighter city clusters, planet_day[0] vs planet_night[2] value clash near the terminator, stronger console rim/spill, seat headrest step, fewer plus-stars.
+- Vignette snapping can pick a near-black from another ramp in the corners (D-022).
+- `water_surface` deep bands show topographic ridge outlines at large noise octaves (E3 note); revisit when a water scene is authored.
+- Test palettes alias missing default ramp names; effects' default ramp names (sky, fog, water, rain, glass, caustic, shaft) must exist in a real spec's palette — spec_writer guidance for M4.
 
 ## M1 — Engine core        status: done (2026-09-16)
 DoD: Hand-written 3-layer scene renders a 120 s 4K loop; V5–V7, V10 pass; budgets met.

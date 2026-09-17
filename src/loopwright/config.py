@@ -45,10 +45,14 @@ class AudioCfg(_Section):
 class ChecksCfg(_Section):
     seam_ratio_max: float = 1.5
     motion_band: dict[str, tuple[float, float]] = Field(
-        default_factory=lambda: {"sleep": (0.0, 0.0), "focus": (0.0, 0.0), "relax": (0.0, 0.0)}
+        default_factory=lambda: {
+            "sleep": (1e-6, 0.00026),
+            "focus": (1e-6, 0.00049),
+            "relax": (1e-6, 0.00254),
+        }
     )
     photosens_pixel_frac: float = 0.05
-    focal_min_contrast: float = 0.0  # 0 = uncalibrated (V12 warns only)
+    focal_min_contrast: float = 0.20  # D-023; V12 warns only
     critic_max_rounds: int = 3
 
 

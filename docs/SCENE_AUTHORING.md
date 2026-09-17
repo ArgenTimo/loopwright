@@ -140,7 +140,7 @@ P.tri(phase, k, offset=0.0)
 P.saw(phase, k, offset=0.0)            # [0,1)
 P.scroll(phase, period_px, cycles)     # int offset in [0, period_px)
 P.step(value, quantum=1)               # float -> int pixels
-P.smooth_loop_noise(phase, key, harmonics=6, rolloff=1.5)   # [-1,1], periodic
+P.smooth_loop_noise(phase, key, harmonics=6, rolloff=1.5)   # [-1,1], periodic; curve depends on key only (include sc.seed in the key for per-seed variation)
 P.loop_noise_field(sc, key, grid=(68,120), t_slices=48, octaves=3).sample(fc, scale, offset_px)
 P.schedule(sc, key, count, duration_frames, min_gap_frames).active(fc) -> [(idx, local_t)]
 P.divisors(n)
@@ -385,7 +385,7 @@ Verdict: `pass` if overall ≥ 7, every score ≥ 5, no blocking issues; `reject
 
 ## 14. Worked example — golden scene `orbital_observatory` (condensed)
 
-`spec.json` (excerpt):
+`spec.json` (this is the real file `examples/orbital_observatory/spec.json`):
 ```json
 {
   "spec_version": "1",
@@ -399,18 +399,19 @@ Verdict: `pass` if overall ≥ 7, every score ≥ 5, no blocking issues; `reject
   "mood": ["quiet", "vast", "focused"],
   "duration_hours": 8,
   "seed": 48213,
-  "render": {"base_w": 480, "base_h": 270, "scale": 8, "fps": 12, "loop_seconds": 120, "dither_strength": 0.3},
+  "render": {"base_w": 480, "base_h": 270, "scale": 8, "fps": 12, "loop_seconds": 120, "dither_strength": 0.22},
   "aperture": {"shape": "rounded_rect", "bbox": [52, 18, 452, 214], "corner_radius": 18},
   "palette": {
     "name": "night-shift",
     "ramps": {
-      "void":         ["#070812", "#0d1024", "#161b3a"],
+      "void":         ["#070812", "#0a0c1b", "#0d1024", "#161b3a"],
       "star":         ["#5a6394", "#a9b4de", "#eef0ff"],
-      "planet_night": ["#0e1a2e", "#18304a", "#23496a"],
-      "planet_day":   ["#2f6f8f", "#4f9fb0", "#8fd0c8", "#e2f1d8"],
-      "city":         ["#c9803a", "#f3c26b"],
+      "planet_night": ["#13233a", "#1c3652", "#26506f"],
+      "planet_day":   ["#2f6f8f", "#4f9fb0", "#7fc0b8", "#d8e8c4"],
+      "city":         ["#c9803a", "#f3c26b", "#fff1c0"],
       "hull":         ["#0a0b12", "#15172a", "#25283f", "#3b3f5c"],
-      "led":          ["#1f3b2e", "#3fbf7f", "#b8ffd8"]
+      "led":          ["#1f3b2e", "#3fbf7f", "#b8ffd8"],
+      "spill":        ["#0e1626", "#13213a", "#1a2f4b"]
     }
   },
   "layers_plan": [
@@ -437,34 +438,98 @@ Verdict: `pass` if overall ≥ 7, every score ≥ 5, no blocking issues; `reject
 }
 ```
 
-`scene/scene.py`:
+`scene/scene.py` (the real file `examples/orbital_observatory/scene/scene.py`):
 ```python
-from loopwright.engine import Stack, Blend, SceneCtx
 from loopwright.effects import get_effect as E
+from loopwright.engine import SceneCtx, Stack
+
 
 def build(spec, sc: SceneCtx):
     return [
         E("sky_gradient")(name="space", stack=Stack.EXTERIOR_FAR, ramp="void", stops=[0.0, 1.0]),
-        E("starfield")(name="stars", stack=Stack.EXTERIOR_FAR, density=0.0025,
-                       twinkle_cycles=5, ramp="star", bright_fraction=0.08),
-        E("celestial_body")(name="planet", stack=Stack.EXTERIOR_MID, center=(318, 236), radius=170,
-                            rotation_cycles=1, terminator_angle_deg=32,
-                            ramp_day="planet_day", ramp_night="planet_night",
-                            city_lights=True, city_ramp="city", atmosphere_rim=True),
-        E("moving_silhouette")(name="satellite", stack=Stack.EXTERIOR_MID, sprite="satellite_small",
-                               path="line", start=(40, 70), end=(470, 44),
-                               schedule_count=1, duration_frames=540, min_gap_frames=600),
-        E("aperture_frame")(name="viewport", stack=Stack.INTERIOR, thickness=14, ramp="hull", rivets=True),
-        E("interior_silhouettes")(name="console", stack=Stack.INTERIOR, preset="console_edge",
-                                  region=(0, 226, 480, 270), ramp="hull", rim_ramp="planet_day"),
-        E("indicator_leds")(name="leds", stack=Stack.INTERIOR, count=9, region=(96, 236, 260, 250),
-                            blink_cycles=[3, 4, 6, 8], ramp="led"),
-        E("light_spill")(name="planet_glow", stack=Stack.INTERIOR, source_layer="planet",
-                         strength=0.22, falloff_px=40, blend=Blend.SCREEN),
+        E("starfield")(
+            name="stars",
+            stack=Stack.EXTERIOR_FAR,
+            density=0.0025,
+            twinkle_cycles=5,
+            ramp="star",
+            bright_fraction=0.08,
+        ),
+        E("celestial_body")(
+            name="planet",
+            stack=Stack.EXTERIOR_MID,
+            center=(336, 256),
+            radius=132,
+            illumination=0.45,
+            texture_scale=0.7,
+            city_count=500,
+            city_spread=1.6,
+            rotation_cycles=1,
+            terminator_angle_deg=32,
+            ramp_day="planet_day",
+            ramp_night="planet_night",
+            city_lights=True,
+            city_ramp="city",
+            atmosphere_rim=True,
+        ),
+        E("moving_silhouette")(
+            name="satellite",
+            stack=Stack.EXTERIOR_MID,
+            sprite="satellite_small",
+            path="line",
+            start=(40, 70),
+            end=(470, 44),
+            schedule_count=1,
+            duration_frames=540,
+            min_gap_frames=600,
+            ramp="star",
+            color_index=1,
+        ),
+        E("aperture_frame")(
+            name="viewport", stack=Stack.INTERIOR, thickness=14, ramp="hull", rivets=True
+        ),
+        E("light_spill")(
+            name="planet_glow",
+            stack=Stack.INTERIOR,
+            source_layer="planet",
+            ramp="spill",
+            strength=0.9,
+            falloff_px=26,
+            steps=3,
+            inner_px=14,
+        ),
+        E("interior_silhouettes")(
+            name="console",
+            stack=Stack.INTERIOR,
+            preset="console_edge",
+            region=(60, 226, 420, 270),
+            ramp="hull",
+            color_index=1,
+            rim_ramp="planet_night",
+            rim_index=2,
+        ),
+        E("interior_silhouettes")(
+            name="seat",
+            stack=Stack.INTERIOR,
+            preset="seat_back",
+            region=(0, 150, 72, 270),
+            ramp="hull",
+            color_index=0,
+            rim_ramp="planet_night",
+            rim_index=1,
+        ),
+        E("indicator_leds")(
+            name="leds",
+            stack=Stack.INTERIOR,
+            count=9,
+            region=(96, 236, 260, 250),
+            blink_cycles=[3, 4, 6, 8],
+            ramp="led",
+        ),
         E("vignette")(name="vignette", strength=0.3),
     ]
 ```
-(Parameter names above illustrate the pattern; the golden example in the repository is authoritative.)
+(The example directory is authoritative; the golden-image test renders it. Note `light_spill` is listed before the interior props so they draw on top of the spill, and `inner_px` equals the `aperture_frame` thickness so the bezel keeps its rings.)
 
 ---
 

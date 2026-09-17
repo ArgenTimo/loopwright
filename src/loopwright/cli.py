@@ -228,7 +228,7 @@ def check(
         for kind, rep in reports.items():
             typer.echo(f"[{kind}] {'PASS' if rep['passed'] else 'FAIL'}")
             for c in rep["checks"]:
-                mark = "ok  " if c["passed"] else ("warn" if c.get("warning") else "FAIL")
+                mark = "FAIL" if not c["passed"] else ("warn" if c.get("warning") else "ok  ")
                 line = f"  {mark} {c['id']:<4} {c['name']:<22} value={c.get('value')!s:<12} threshold={c.get('threshold')!s}"
                 typer.echo(line)
                 if not c["passed"] and c.get("fix_hint"):

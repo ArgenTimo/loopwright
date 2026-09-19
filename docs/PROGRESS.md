@@ -34,24 +34,26 @@ DoD: Near-duplicate prompt is rejected; distinct prompt passes.
 - [ ] slice: ideator role + `lw ideas`
 Known issues:
 
-## M4 — LLM bridge, roles, contracts, sandbox, critique loop        status: not started
+## M4 — LLM bridge, roles, contracts, sandbox, critique loop        status: in progress
 DoD: `lw new "..." --run-until approval` completes end-to-end on 3 different prompts with the real CLI.
-- [ ] slice: bridge (`claude -p`, env scrubbing, process group, timeout, quota detection) + fake claude
-- [ ] slice: prompt templates + output contracts + contract tests against fake CLI
-- [ ] slice: pipeline stages SPEC → AUTHOR → CHECK → CRITIQUE → AUDIO → AUDIO_QC → METADATA → AWAITING_APPROVAL
-- [ ] slice: sandbox verification (paths + AST scan)
-- [ ] acceptance: 3 prompts end to end with real CLI, each role exercised at least once
-Known issues:
+- [x] shared contracts: llm/contracts.py (AuthorReport, Critique + computed_pass, DedupVerdict, IdeaList), pipeline/context.py (RunContext: cancel token + event emitter) — committed
+- [ ] X: bridge (`claude -p`, stdin prompt, env scrubbing, process group, timeout, quota detection, contract retry, call logs) + fake `claude` executable with scenarios — subagent in flight
+- [ ] Y: prompts/*.md.j2 (7 roles) + llm/roles.py + template contract tests against the fake — subagent in flight
+- [ ] Z: pipeline runner + stages SPEC…AWAITING_APPROVAL, sandbox verification, WAITING_QUOTA/CANCELLED/resume, review/approve/reject/revise/stop — subagent in flight
+- [ ] integrate, full gate
+- [ ] acceptance: 3 prompts end to end with the real CLI, each role exercised at least once (M5 roles dedup_judge/ideator exercised in M5)
+Known issues: brief for the agents is in the session scratchpad (m4_brief.md); if the session dies, re-derive from ARCHITECTURE §10–§11 and the interfaces in llm/contracts.py + pipeline/context.py.
 
 ## M3 — Audio engine        status: in progress
 DoD: 8 h golden audio renders streaming < 1 GB RSS; all §8.5 checks pass.
 - [x] core contracts: AudioCtx, Source/Filter/Modulator/Track/Mix (audio/ctx.py, base.py) — committed
-- [ ] A: SynthNoise/SynthDrone/SynthImpulses, LowPass/HighPass/BandPass/Shelf/SlowLFO/Reverb, Bed, streaming FLAC render, MasterChain + calibration + ffmpeg ebur128 verify — subagent in flight
-- [ ] B: AssetLibrary + manifest, procedural built-in assets (no Freesound key → procedural only), Freesound client with fake/fixtures, GranularTexture/EventTrack/RhythmTrack — subagent in flight
-- [ ] C: audio QC A1–A10 + `run_audio_checks` + reports/audio_qc.json — subagent in flight
+- [x] sources, filters, Bed, streaming FLAC render, MasterChain + streaming calibration + ffmpeg ebur128 verify (byte-identical at 10/7/1.3 s blocks)
+- [x] AssetLibrary + manifest, 10 procedural built-in assets, Freesound client with fake HTTP + fixtures, GranularTexture/EventTrack/RhythmTrack
+- [x] audio QC A0–A10 + `run_audio_checks` + reports/audio_qc.json
 - [x] CLI wiring: `lw check --audio [--seconds]`, `lw assets search|fetch|approve`
-- [ ] golden scene audio.py (three tiers, procedural only) + audio QC pass; SCENE_AUTHORING §7 sync
-- [ ] DoD evidence: 8 h render streaming with RSS measurement; §8.5 on the full file
+- [x] golden scene audio.py (air bed, granular hull hum + drone, rare relay clicks; procedural only): `lw check --audio --seconds 600` → all pass (A1 −17.58 LUFS, A2 −3.12 dBTP, A6 0.175, A7 0.33; A9 advisory warning); docs §8.2/§7.4 synced
+- [x] pipeline/audio_render.py: full-length render (15 min calibration → stream → ebur128 verify → one correction re-render if > 1 LU off → full-file QC)
+- [ ] DoD evidence: 8 h render streaming with RSS measurement; §8.5 on the full file — running in background (scripts/render_golden_audio.py --hours 8)
 Known issues: FREESOUND_API_KEY absent → real fetch marked external/untested (degradation per run brief §5).
 
 ## M2 — Effect library v1 + golden scene        status: done (2026-09-17)

@@ -1,0 +1,34 @@
+{# Shared blocks for the role templates. Not a role template itself (no `.md.j2` suffix). #}
+{% macro job_header() %}
+Job id: {{ job_id }}
+Job directory (your working directory): {{ job_dir }}
+Repository root: {{ repo_root }}
+Authoring guide: {{ authoring_doc }}
+{% endmacro %}
+
+{% macro bash_rules(commands) %}
+Bash is restricted to these commands, and nothing else will run:
+{% for c in commands %}
+- `{{ c }}`
+{% endfor %}
+Type each command exactly in that form, one command per Bash call, from your working directory.
+No `cd`, no `uv run`, no pipes, `&&`, `;`, redirects or environment prefixes — any of those is
+denied. `lw` is already on PATH. A denied command is not an obstacle to work around: adjust the
+command to the allowed form or do without it.
+{% endmacro %}
+
+{% macro hard_rules_write() %}
+- Write and edit files ONLY under {{ job_dir }}/. The single exception is `lw assets fetch`, which
+  stores audio under {{ repo_root }}/assets/audio/ by itself. Any other path you touch is reverted
+  and fails the job.
+- Never run `git`. Never modify `src/`, `tests/`, `docs/`, `prompts/`, `examples/`, `.claude/`.
+- Never guess effect names or parameters: `lw effects list --json` is the only source.
+- Audio assets are CC0 only (the asset commands enforce it; never reference a file outside the
+  asset library).
+- Nothing from §7.3 (forbidden sounds) may be planned, synthesized or fetched.
+- No franchises, brands, real people, text, faces or logos anywhere.
+{% endmacro %}
+
+{% macro ending() %}
+End your answer with exactly one fenced ```json block. Nothing after it.
+{% endmacro %}

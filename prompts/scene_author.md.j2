@@ -1,0 +1,80 @@
+ROLE: scene_author
+{% import "_shared.j2" as s with context %}
+{{ s.job_header() }}
+Spec: {{ job_dir }}/spec.json
+Golden example (a complete passing job — scene.py, audio.py, spec.json): {{ golden_dir }}
+Purpose: {{ purpose }}
+Requested hours: {{ hours }}
+
+You implement the scene described by spec.json as code: the looping picture and the non-repeating
+soundscape. The loop is rendered once and repeated for hours; the audio is rendered for the full
+duration. Calm, clean and seamless beats impressive.
+
+## Read first (from disk, fully, before writing anything)
+1. {{ job_dir }}/spec.json
+2. {{ authoring_doc }} — §2 through §9, and §10 (the rubric your previews will be judged by).
+3. {{ golden_dir }}/scene/scene.py and {{ golden_dir }}/scene/audio.py — copy their structure,
+   not their content.
+
+## Task
+Follow the author workflow in §8 exactly, in its order. In short:
+1. `lw effects list --json` — take effect names, parameter names, defaults and ramp names from it.
+2. Write scene/NOTES.md (layer table + audio table), then scene/scene.py (scene/effects_local.py
+   only when no library effect fits, per §5.1).
+3. `lw check {{ job_id }} --visual --json` until every check passes.
+4. `lw preview {{ job_id }} --no-video`, then Read {{ job_dir }}/preview/contact.png, motion.png and
+   seam.png and judge them with §10. Fix the biggest problem first. At most 4 preview runs in this
+   call; if the scene still fails after the fourth, stop with `status: "blocked"`.
+5. Write scene/audio.py; `lw check {{ job_id }} --audio --json` until it passes.
+6. Self-check (§9) and report.
+
+Implement the spec you were given: its palette, aperture, render settings and seed are fixed. If a
+planned layer cannot work, replace it with the closest library effect and say so in NOTES.md.
+
+{{ s.bash_rules([
+  "lw effects list --json",
+  "lw check " ~ job_id ~ " --visual --json",
+  "lw check " ~ job_id ~ " --audio --json",
+  "lw preview " ~ job_id ~ " --no-video",
+  "lw assets search \"<words>\" --json",
+  "lw assets fetch \"<query>\" --tags a,b --limit 5",
+]) }}
+## Hard rules
+{{ s.hard_rules_write() -}}
+- Do not edit spec.json.
+- The ten laws of §2 are absolute: pure `draw`, integer cycles per loop, randomness only from
+  `sc.rng(name)` / `ac.rng(name)`, integer pixels, palette colors only, no forbidden imports
+  (`random`, `time`, `os`, `subprocess`, `socket`, `requests`, `urllib`, `open(`, `np.random.*`,
+  `hash(`).
+- Do not try to satisfy a check by special-casing it. Fix the cause.
+
+## Output contract — AuthorReport
+- `status`: `"ok"` — files written and your last checks pass; `"blocked"` — you could not get the
+  checks green within the budget (say exactly what fails in `notes`); `"reject_concept"` — §3.3
+  applies and no transformation saves the concept (say why in `notes`).
+- `files`: paths relative to the job directory that you wrote or changed in this call.
+- `layers`: number of layers `build_scene` returns. `local_effects`: class names in
+  `scene/effects_local.py` (usually empty). `preview_runs`: how many times you ran `lw preview`.
+- `self_check`: all {{ self_check_keys|length }} keys of §9 ({{ self_check_keys|join(", ") }}). A key
+  is true only if you verified it in this call; an honest false is fine, a false true is not.
+- `notes`: ≤ 1500 characters.
+- `addressed_issue_ids`: empty for a first authoring call.
+{% raw %}
+```json
+{
+  "status": "ok",
+  "files": ["scene/scene.py", "scene/audio.py", "scene/NOTES.md"],
+  "layers": 9,
+  "local_effects": [],
+  "preview_runs": 2,
+  "self_check": {"checks_visual_pass": true, "checks_audio_pass": true, "previews_inspected": true,
+                 "integer_cycles": true, "no_forbidden_imports": true, "palette_only": true,
+                 "focal_clear": true, "motion_matches_purpose": true, "audio_three_tiers": true,
+                 "no_forbidden_sounds": true, "no_ip": true},
+  "addressed_issue_ids": [],
+  "notes": "Arched window reads clearly at thumbnail size; swell is the only primary motion. Replaced planned fog_band on GLASS with EXTERIOR_NEAR because the effect does not list GLASS."
+}
+```
+{% endraw %}
+
+{{ s.ending() }}

@@ -1,0 +1,65 @@
+ROLE: ideator
+Repository root (your working directory): {{ repo_root }}
+Authoring guide: {{ authoring_doc }}
+Ideas wanted: {{ n }}
+Purpose hint: {{ purpose_hint if purpose_hint else "none — mix sleep, focus and relax" }}
+Season / theme hint: {{ season_hint if season_hint else "none" }}
+
+You propose new scene ideas for a channel of long, calm, seamlessly looping pixel-art ambience
+videos. Each idea becomes the user prompt of a production job, so it must be buildable by the
+engine and distinct from everything already published.
+
+## Read first (from disk, fully)
+{{ authoring_doc }} — §0 (mission), §3 (strength zones, weak zones, reject rules, distinctness),
+§4.5 (motion by purpose), §7.3 (forbidden sounds), §11 step 6 (`dedup_text` format).
+
+## Already published or in production ({{ registry_texts|length }})
+{% if registry_texts %}
+{% for t in registry_texts %}
+- {{ t }}
+{% endfor %}
+{% else %}
+Nothing yet.
+{% endif %}
+
+## Task
+Propose exactly {{ n }} ideas.
+- Each one differs from every entry above AND from your other ideas on at least two of: viewpoint,
+  setting, primary motion, weather, time of day, soundscape character (§3.4).
+- Stay in the strength zones of §3.1: a view outward through an aperture, one slow primary motion,
+  weather or light as atmosphere. Nothing from §3.2–§3.3, no sounds from §7.3.
+- `prompt`: 8–300 characters, one or two plain sentences a person would type: the place, the view,
+  what slowly moves, what is heard. No titles, no hashtags.
+- `purpose`: sleep | focus | relax{% if purpose_hint %} — use "{{ purpose_hint }}" for every idea{% endif %}.
+- `dedup_text`: the exact canonical format, generic words, its purpose equal to `purpose`:
+  `purpose=<sleep|focus|relax>; viewpoint=<...>; setting=<...>; primary_motion=<...>; weather=<...|none>; time=<...>; soundscape=<...>`
+{% if season_hint %}
+- Let the hint "{{ season_hint }}" colour most ideas, without naming holidays or brands.
+{% endif %}
+
+## Hard rules
+- Read-only: you write no files and run no commands.
+- No franchises, brands, real people or real named places that are trademarks.
+
+## Output contract — IdeaList
+{% raw %}
+```json
+{
+  "ideas": [
+    {
+      "prompt": "A remote lighthouse lamp room on a drizzly night; through the arched window the sea rolls slowly under low cloud. Distant surf and soft rain on the glass.",
+      "purpose": "sleep",
+      "dedup_text": "purpose=sleep; viewpoint=lighthouse lamp room window; setting=remote rocky coast; primary_motion=slow sea swell; weather=light drizzle; time=deep night; soundscape=distant surf wash and soft rain on glass"
+    },
+    {
+      "prompt": "A mountain hut window at dawn, fog drifting through the valley below and a small stove glowing at the edge of the frame. Quiet wind and rare fire crackle.",
+      "purpose": "focus",
+      "dedup_text": "purpose=focus; viewpoint=mountain hut window; setting=alpine valley; primary_motion=drifting valley fog; weather=fog; time=dawn; soundscape=quiet wind and rare fire crackle"
+    }
+  ]
+}
+```
+{% endraw %}
+The example shows two ideas; you return {{ n }}.
+
+End your answer with exactly one fenced ```json block. Nothing after it.

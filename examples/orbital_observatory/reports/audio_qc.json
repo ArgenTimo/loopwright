@@ -7,12 +7,12 @@
       "name": "loudness",
       "passed": true,
       "warning": false,
-      "value": -17.58,
+      "value": -17.59,
       "threshold": "-17±1 LU",
       "details": {
         "target_lufs": -17.0,
-        "delta_lu": -0.58,
-        "seconds": 180.0
+        "delta_lu": -0.59,
+        "seconds": 28800.0
       },
       "fix_hint": null,
       "duration_s": 0.0
@@ -22,7 +22,7 @@
       "name": "true peak",
       "passed": true,
       "warning": false,
-      "value": -3.16,
+      "value": -1.6,
       "threshold": -1.0,
       "details": {},
       "fix_hint": null,
@@ -51,7 +51,7 @@
       "threshold": 0.1,
       "details": {
         "max_share": 0.0,
-        "windows": 6,
+        "windows": 960,
         "hz": 8000.0
       },
       "fix_hint": null,
@@ -62,11 +62,11 @@
       "name": "loudness jumps",
       "passed": true,
       "warning": false,
-      "value": 0.43,
+      "value": 0.77,
       "threshold": 6.0,
       "details": {
-        "at_s": 50.0,
-        "windows": 178
+        "at_s": 1788.0,
+        "windows": 28798
       },
       "fix_hint": null,
       "duration_s": 0.0
@@ -76,10 +76,10 @@
       "name": "repetition",
       "passed": true,
       "warning": false,
-      "value": 0.3,
+      "value": 0.198,
       "threshold": 0.6,
       "details": {
-        "lag_s": 73.6,
+        "lag_s": 10.0,
         "min_lag_s": 10.0,
         "max_lag_s": 1200.0
       },
@@ -91,7 +91,7 @@
       "name": "stereo correlation",
       "passed": true,
       "warning": false,
-      "value": 0.331,
+      "value": 0.332,
       "threshold": 0.1,
       "details": {},
       "fix_hint": null,
@@ -102,7 +102,7 @@
       "name": "dc offset",
       "passed": true,
       "warning": false,
-      "value": 2.46e-06,
+      "value": 4.2e-07,
       "threshold": 0.0001,
       "details": {},
       "fix_hint": null,
@@ -112,18 +112,18 @@
       "id": "A9",
       "name": "event density",
       "passed": true,
-      "warning": false,
+      "warning": true,
       "value": 0.0,
       "threshold": "0.6±30%",
       "details": {
         "declared_per_min": 0.6,
         "onsets": 0,
-        "expected_onsets": 1.8,
-        "tolerance_onsets": 2.7,
-        "seconds": 180.0,
+        "expected_onsets": 288.0,
+        "tolerance_onsets": 86.4,
+        "seconds": 28800.0,
         "onset_times_s": []
       },
-      "fix_hint": null,
+      "fix_hint": "measured 0.00 onsets/min vs declared 0.6/min; if events are meant to be audible raise their gain, otherwise check rate_per_min / min_gap_s (advisory)",
       "duration_s": 0.0
     },
     {
@@ -145,7 +145,7 @@
   ],
   "engine_api_version": "1.0",
   "git_sha": null,
-  "created_at": "2026-09-19T16:07:23+00:00",
+  "created_at": "2026-09-19T16:31:06+00:00",
   "job_id": "orbital_observatory",
-  "summary": "10/10 passed"
+  "summary": "10/10 passed; warnings: A9"
 }

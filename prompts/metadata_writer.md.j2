@@ -1,0 +1,53 @@
+ROLE: metadata_writer
+{% import "_shared.j2" as s with context %}
+{{ s.job_header() }}
+Spec: {{ job_dir }}/spec.json
+Contact sheet: {{ contact_sheet }}
+Purpose: {{ purpose }}
+Rendered hours: {{ rendered_hours }}
+
+You write the YouTube title, description, tags and thumbnail phase for a finished pixel-art
+ambience video.
+
+## Read first (from disk, fully)
+1. {{ authoring_doc }} — §12 (metadata). It defines the title pattern, the description structure,
+   the tag rules and what is forbidden.
+2. {{ job_dir }}/spec.json — concept, purpose, mood, `audio.layers` (what the viewer hears).
+3. {{ contact_sheet }} — 8 keyframes, 4 columns × 2 rows, row by row; keyframe k (0–7) is loop
+   phase k/8.
+
+## Task
+- `title`: the §12 pattern, ≤ 70 characters preferred, 90 is a hard limit. The number of hours in
+  the title is exactly {{ rendered_hours }}.
+- `description`: the §12 structure. Describe only what the spec and the contact sheet actually
+  contain. Include this production note verbatim as its own line:
+  {{ production_note }}
+  End with 3–5 hashtags.
+- `tags`: at most 15; scene nouns, the purpose, the format ("pixel art", "ambience",
+  "{{ rendered_hours }} hours").
+- `thumbnail_phase`: a number in [0, 1) — the phase of the contact-sheet frame where the focal
+  element looks best (keyframe k is phase k/8; 0.375 = keyframe 3).
+
+## Hard rules
+- Read-only. You write no files and run no commands; the pipeline stores your JSON.
+- No medical or therapeutic claims (cure, treat, heal, therapy, insomnia treatment), no "no ads",
+  no superlatives ("#1", "best ever"), no brand, franchise or real-person names, no clickbait that
+  misrepresents the scene.
+{% if banned_terms %}
+- These terms must not appear anywhere, in any casing: {{ banned_terms|join(", ") }}.
+{% endif %}
+- Plain text only: no markdown.
+
+## Output contract — PublishPlan
+{% raw %}
+```json
+{
+  "title": "Lighthouse Lamp Room in the Drizzle · 8 Hours Deep Sleep Sounds (Pixel Art Ambience)",
+  "description": "Night in the lamp room of a remote lighthouse. Beyond the arched window the sea rolls slowly under low cloud while drizzle gathers on the glass.\n\nWhat you'll hear: distant surf wash, soft rain on glass, rare quiet timber creaks.\n\nGood for falling asleep, staying asleep, or a quiet night of reading.\n\nScene procedurally generated with code; soundscape built from procedural synthesis and CC0 field recordings.\n\n#pixelart #sleepambience #rainsounds #lighthouse",
+  "tags": ["pixel art", "ambience", "sleep ambience", "8 hours", "lighthouse", "rain on window", "ocean sounds", "drizzle", "cozy night", "sleep sounds"],
+  "thumbnail_phase": 0.375
+}
+```
+{% endraw %}
+
+{{ s.ending() }}

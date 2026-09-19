@@ -8,6 +8,7 @@ visibly; defaults and examples must always work.
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 import numpy as np
@@ -149,7 +150,8 @@ def test_perf(effect: str) -> None:
         worst = max(worst, ms)
         assert ms <= budget_ms, f"{effect}{params}: median {ms:.2f} ms > {budget_ms} ms"
     set_cost(effect, worst)
-    save_costs()
+    if os.environ.get("LW_SAVE_COSTS") == "1":  # opt-in: `LW_SAVE_COSTS=1 uv run pytest -m perf`
+        save_costs()
 
 
 @pytest.mark.slow

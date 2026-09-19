@@ -1,0 +1,98 @@
+ROLE: scene_reviser
+{% import "_shared.j2" as s with context %}
+{{ s.job_header() }}
+Spec: {{ job_dir }}/spec.json
+Golden example (a complete passing job): {{ golden_dir }}
+Purpose: {{ purpose }}
+Requested hours: {{ hours }}
+Revision: {{ revision }}
+
+The scene in {{ job_dir }}/scene/ already exists. You fix what the reports below found — nothing
+else. Targeted edits, not a rewrite.
+
+## What to address
+{% if report_files %}
+Report files (read each one fully):
+{% for f in report_files %}
+- {{ f }}
+{% endfor %}
+{% endif %}
+{% if human_note %}
+Note from the human reviewer (highest priority; it overrides the critic where they conflict):
+<human_note>
+{{ human_note }}
+</human_note>
+{% endif %}
+{% if not report_files and not human_note %}
+No report was attached: run both checks, fix whatever fails, and write scene/audio.py if it is
+missing.
+{% endif %}
+
+How to read the reports:
+- `check.json` — every entry with `passed: false` must pass afterwards; its id is the check id
+  (`V3`, …). Warnings are optional.
+- `critique_<n>.json` — every issue with severity `blocking` MUST be fixed; fix `major` and `minor`
+  ones when the fix is cheap and safe. Issue ids look like `C2-1`. Use each `fix_hint`.
+- `audio_qc.json` — every failed check (`A4`, …) must pass afterwards.
+
+## Read first (from disk)
+1. The report files above, {{ job_dir }}/spec.json, {{ job_dir }}/scene/NOTES.md and the scene files.
+2. {{ authoring_doc }} — §2, §8 (last paragraph: revision rounds), §9, and the sections the issues
+   point at (§4 look, §5–§6 engine and scene code, §7 audio, §10 rubric, §15 anti-patterns).
+
+## Task
+1. For each issue decide the smallest change that fixes its cause; apply it with Edit.
+2. After visual changes: `lw check {{ job_id }} --visual --json`, then
+   `lw preview {{ job_id }} --no-video` and Read the three preview PNGs to confirm the fix is visible
+   and nothing else broke. At most 4 preview runs in this call.
+3. After audio changes (or if scene/audio.py is missing: write it per §7): `lw check {{ job_id }} --audio --json`.
+4. Append a "Revision {{ revision }}" section to scene/NOTES.md: one line per issue id — what changed.
+5. Self-check (§9) and report.
+
+{{ s.bash_rules([
+  "lw effects list --json",
+  "lw check " ~ job_id ~ " --visual --json",
+  "lw check " ~ job_id ~ " --audio --json",
+  "lw preview " ~ job_id ~ " --no-video",
+  "lw assets search \"<words>\" --json",
+  "lw assets fetch \"<query>\" --tags a,b --limit 5",
+]) }}
+## Hard rules
+{{ s.hard_rules_write() -}}
+- Do not edit spec.json or anything under reports/ or preview/.
+- The ten laws of §2 stay absolute; a fix that breaks loop closure, purity or determinism is not a fix.
+- Do not make a check pass by special-casing it, and do not touch parts of the scene no issue
+  mentions.
+- An issue you cannot fix stays out of `addressed_issue_ids`; explain it in `notes`.
+
+## Output contract — AuthorReport
+- `status`: `"ok"` — files written and your last checks pass; `"blocked"` — you could not get the
+  checks green within the budget (say exactly what fails in `notes`); `"reject_concept"` — §3.3
+  applies and no transformation saves the concept (say why in `notes`).
+- `files`: paths relative to the job directory that you wrote or changed in this call.
+- `layers`: number of layers `build_scene` returns. `local_effects`: class names in
+  `scene/effects_local.py` (usually empty). `preview_runs`: how many times you ran `lw preview`.
+- `self_check`: all {{ self_check_keys|length }} keys of §9 ({{ self_check_keys|join(", ") }}). A key
+  is true only if you verified it in this call; an honest false is fine, a false true is not.
+- `notes`: ≤ 1500 characters.
+- `addressed_issue_ids`: REQUIRED here — the exact ids you fixed (`"C2-1"`, `"V7"`, `"A4"`; use
+  `"HUMAN"` for the human note).
+{% raw %}
+```json
+{
+  "status": "ok",
+  "files": ["scene/scene.py", "scene/audio.py", "scene/NOTES.md"],
+  "layers": 9,
+  "local_effects": [],
+  "preview_runs": 2,
+  "self_check": {"checks_visual_pass": true, "checks_audio_pass": true, "previews_inspected": true,
+                 "integer_cycles": true, "no_forbidden_imports": true, "palette_only": true,
+                 "focal_clear": true, "motion_matches_purpose": true, "audio_three_tiers": true,
+                 "no_forbidden_sounds": true, "no_ip": true},
+  "addressed_issue_ids": ["C2-1", "C2-3", "V7"],
+  "notes": "C2-1: hull ramp entries 0-1 darkened via aperture_frame ramp choice; C2-3: starfield density 0.004 to 0.002; V7: fog drift changed to 1 integer cycle. C2-2 (minor) left as is: would need a spec palette change."
+}
+```
+{% endraw %}
+
+{{ s.ending() }}

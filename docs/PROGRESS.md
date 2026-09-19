@@ -44,7 +44,7 @@ DoD: `lw new "..." --run-until approval` completes end-to-end on 3 different pro
 - [ ] acceptance: 3 prompts end to end with the real CLI, each role exercised at least once (M5 roles dedup_judge/ideator exercised in M5)
 Known issues: brief for the agents is in the session scratchpad (m4_brief.md); if the session dies, re-derive from ARCHITECTURE §10–§11 and the interfaces in llm/contracts.py + pipeline/context.py.
 
-## M3 — Audio engine        status: in progress
+## M3 — Audio engine        status: done (2026-09-19)
 DoD: 8 h golden audio renders streaming < 1 GB RSS; all §8.5 checks pass.
 - [x] core contracts: AudioCtx, Source/Filter/Modulator/Track/Mix (audio/ctx.py, base.py) — committed
 - [x] sources, filters, Bed, streaming FLAC render, MasterChain + streaming calibration + ffmpeg ebur128 verify (byte-identical at 10/7/1.3 s blocks)
@@ -53,8 +53,10 @@ DoD: 8 h golden audio renders streaming < 1 GB RSS; all §8.5 checks pass.
 - [x] CLI wiring: `lw check --audio [--seconds]`, `lw assets search|fetch|approve`
 - [x] golden scene audio.py (air bed, granular hull hum + drone, rare relay clicks; procedural only): `lw check --audio --seconds 600` → all pass (A1 −17.58 LUFS, A2 −3.12 dBTP, A6 0.175, A7 0.33; A9 advisory warning); docs §8.2/§7.4 synced
 - [x] pipeline/audio_render.py: full-length render (15 min calibration → stream → ebur128 verify → one correction re-render if > 1 LU off → full-file QC)
-- [ ] DoD evidence: 8 h render streaming with RSS measurement; §8.5 on the full file — running in background (scripts/render_golden_audio.py --hours 8)
-Known issues: FREESOUND_API_KEY absent → real fetch marked external/untested (degradation per run brief §5).
+- [x] DoD evidence (`uv run python scripts/render_golden_audio.py --hours 8 --out <scratch>/golden_8h.flac`): 28 800 s rendered streaming in 861 s (33.5× realtime, single process), **peak RSS 288 MB** (< 1 GB), FLAC 48 kHz/24-bit stereo 3.9 GB, one attempt (no correction re-render needed); ffmpeg ebur128: integrated −17.6 LUFS (target −17 ± 1), LRA 1.9 LU, true peak −1.6 dBTP; full-file §8.5 QC 10/10 (A1 −17.59, A2 −1.6, A3 0.0 s, A4 0.0, A5 0.77 LU, A6 0.198, A7 0.332, A8 4e-7, A10 0; A9 advisory warning) → examples/orbital_observatory/reports/audio_qc.json. Evidence file deleted afterwards (disk).
+Gate: ruff ok · mypy ok (29 files, audio strict) · pytest 1647 passed, 22 skipped in 212 s (slow/golden/perf included; tests/pipeline excluded — M4 agent mid-work)
+Not verified automatically: how it sounds — timbre of the drone and procedural clicks, reverb character, fatigue over hours (human listening gate); real Freesound API (no key → fake HTTP + fixtures only, `external` test present).
+Known issues: FREESOUND_API_KEY absent → real fetch marked external/untested (degradation per run brief §5). Render speed 33–45× realtime on a loaded desktop (internal 40× target not always met; no DoD impact: 8 h ≈ 15 min).
 
 ## M2 — Effect library v1 + golden scene        status: done (2026-09-17)
 DoD: All library tests green; golden scene passes all visual checks; `docs/EFFECTS.md` generated; V8/V12 calibrated (method in DECISIONS.md).

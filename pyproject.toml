@@ -37,6 +37,16 @@ dev = [
     "scipy-stubs>=1.14; python_version >= '3.12'",
 ]
 
+# `uv sync --extra dedup` pulls sentence-transformers with the CPU-only torch wheel (no CUDA,
+# ~200 MB instead of several GB). The registry works without the extra (hashing fallback).
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

@@ -27,12 +27,16 @@ DoD: see ARCHITECTURE §18 M8 (API tests, cancellation tests, manual acceptance 
 - [ ] manual acceptance with real CLI (evidence recorded here)
 Known issues:
 
-## M5 — Dedup registry + judge + ideator        status: in progress (subagent in flight)
+## M5 — Dedup registry + judge + ideator        status: done (2026-09-19)
 DoD: Near-duplicate prompt is rejected; distinct prompt passes.
-- [ ] slice: embeddings (sentence-transformers) + SQLite registry store
-- [ ] slice: dedup decision (reject/review thresholds, exact tuple match) + dedup_judge role
-- [ ] slice: ideator role + `lw ideas`
-Known issues:
+- [x] embeddings: `hashing-v1` field-weighted fallback (no downloads) + sentence-transformers path; per-embedder thresholds calibrated from a labelled fixture set (D-032)
+- [x] SQLite registry store (embedder column, statuses, tuple key, migrations) + `Registry.similar/add/update_status`
+- [x] decision order score → tuple → judge → register; `dedup_judge` role wired; own-job exclusion; rejected candidates never registered
+- [x] `lw registry similar|add-external`, `lw ideas [--n] [--purpose] [--create]` with ideator + similarity filtering
+- [x] status mirrored from runner and human gate (D-033) with a job-state safety net
+Gate: ruff ok · mypy ok · pytest tests/registry+tests/pipeline 138 passed; full fast tier 1743 passed, 23 skipped
+DoD evidence (`tests/registry/test_pipeline_dedup.py`, fake CLI): job A registers its concept; job B with a reworded identical `dedup_text` → REJECTED at DEDUP naming A's slug; job C (rainy train window, differs on 5 axes) → passes and is registered. Calibration ranges printed by `tests/registry/test_calibration.py`: duplicates 0.720–0.988, distinct −0.005–0.885.
+Not verified automatically: the MiniLM path (extra not installed, `external` test); whether the judge's taste matches a human's in the 0.70–0.92 band.
 
 ## M4 — LLM bridge, roles, contracts, sandbox, critique loop        status: in progress
 DoD: `lw new "..." --run-until approval` completes end-to-end on 3 different prompts with the real CLI.

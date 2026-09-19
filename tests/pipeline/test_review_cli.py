@@ -260,8 +260,11 @@ def test_cli_approve_reject_and_errors(pipe, awaiting, cli_runner):
     assert again.exit_code == 2
     assert cli_runner.invoke(app, ["approve", "nope"]).exit_code == 2
 
+    # M5: the default fake spec would be a duplicate of `awaiting` and stop at DEDUP.
+    pipe.claude.scenario("spec_rainy_train")
     other = pipe.new_job("a second scene about rain on a tin roof")
     run_job(other, ctx=pipe.ctx(other))
+    assert pipe.db.get_job(other).state is JobState.AWAITING_APPROVAL
     assert cli_runner.invoke(app, ["reject", other]).exit_code == 2  # --reason is required
     rej = cli_runner.invoke(app, ["reject", other, "--reason", "not this week"])
     assert rej.exit_code == 0 and pipe.db.get_job(other).state is JobState.REJECTED

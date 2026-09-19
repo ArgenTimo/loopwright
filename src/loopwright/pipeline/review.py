@@ -12,6 +12,7 @@ from typing import Any
 
 from loopwright.config import Config, load_config
 from loopwright.errors import LoopwrightError, ValidationFailure
+from loopwright.log import get_logger
 from loopwright.paths import Paths, get_paths
 from loopwright.pipeline.context import RunContext
 from loopwright.pipeline.db import Database, JobRow
@@ -116,6 +117,16 @@ def pending_assets(job_dir: Path, paths: Paths | None = None) -> list[dict[str, 
     return out
 
 
+def _mark_registry(db: Database, job_id: str, status: str) -> None:
+    """Mirror the human decision into the dedup registry (§13); never fails the gate."""
+    from loopwright.registry import mark_job
+
+    try:
+        mark_job(db, job_id, status)
+    except Exception as exc:
+        get_logger(__name__).warning("registry mark_job(%s, %s) failed: %s", job_id, status, exc)
+
+
 def approve_job(
     db: Database,
     job_id: str,
@@ -131,9 +142,11 @@ def approve_job(
     cfg = cfg or load_config()
     when = _normalize_publish_at(publish_at, now) if publish_at else next_publish_slot(db, cfg, now)
     db.set_flags(job.id, approved_at=_iso(now or datetime.now(UTC)))
-    return db.transition(
+    out = db.transition(
         job.id, JobState.RENDERING, {"by": "human", "publish_at": when}, publish_at=when
     )
+    _mark_registry(db, job.id, "approved")
+    return out
 
 
 def reject_job(db: Database, job_id: str, reason: str) -> JobRow:
@@ -143,13 +156,15 @@ def reject_job(db: Database, job_id: str, reason: str) -> JobRow:
     if job.state not in REJECTABLE:
         raise GateError(f"job {job.id} is {job.state}; stop it first or let it finish")
     db.set_flags(job.id, rejected_by="human", quota=None)
-    return db.transition(
+    out = db.transition(
         job.id,
         JobState.REJECTED,
         {"by": "human", "reason": reason},
         error=f"rejected: {reason}",
         publish_at=None,
     )
+    _mark_registry(db, job.id, "rejected")
+    return out
 
 
 def revise_job(ctx: RunContext, note: str) -> JobRow:

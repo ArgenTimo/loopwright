@@ -14,7 +14,9 @@ Environment:
                         not apply the call behaves as ``ok`` and the queue does not move. The LAST
                         entry is sticky (never consumed). Role targeting: ``author_*`` entries and
                         ``writes_outside_sandbox`` apply to scene_author/scene_reviser,
-                        ``critic_*`` to critic, ``<role>:<scenario>`` to exactly that role,
+                        ``critic_*`` to critic, ``spec_*`` to spec_writer, ``judge_*`` to
+                        dedup_judge, ``ideas_*`` to ideator, ``<role>:<scenario>`` to exactly
+                        that role,
                         everything else to every role. Macros: ``bad_json_then_ok`` =
                         ``bad_json,ok``; ``bad_json_twice`` = ``bad_json,bad_json,ok``.
   FAKE_CLAUDE_DELAY_S   sleep before answering (concurrency tests).
@@ -102,6 +104,12 @@ def _applies(entry: str, role: str) -> tuple[bool, str]:
         return role in AUTHOR_ROLES, entry
     if entry.startswith("critic_"):
         return role == "critic", entry
+    if entry.startswith("spec_"):
+        return role == "spec_writer", entry
+    if entry.startswith("judge_"):
+        return role == "dedup_judge", entry
+    if entry.startswith("ideas_"):
+        return role == "ideator", entry
     return True, entry
 
 
@@ -190,6 +198,88 @@ def _write_spec(prompt: str) -> dict[str, object]:
     spec["publish"] = None
     Path("spec.json").write_text(json.dumps(spec, indent=2) + "\n")
     return spec
+
+
+NEAR_DUPLICATE_DEDUP = (
+    "purpose=focus; viewpoint=viewport of an orbital station; setting=low planetary orbit; "
+    "primary_motion=slow rotation of a red planet; weather=none; time=station night; "
+    "soundscape=life support hum and rare relay clicks"
+)
+REVIEW_BAND_DEDUP = (
+    "purpose=focus; viewpoint=orbital station viewport; setting=low planetary orbit; "
+    "primary_motion=slow planet rotation; weather=none; time=orbital sunrise; "
+    "soundscape=soft synth pad and distant docking thumps"
+)
+RAINY_TRAIN_DEDUP = (
+    "purpose=focus; viewpoint=train compartment window; setting=rainy countryside; "
+    "primary_motion=passing fields and telegraph poles; weather=steady rain; time=dusk; "
+    "soundscape=wheels on rails and rain on glass"
+)
+
+
+def _write_spec_variant(prompt: str, kind: str) -> dict[str, object]:
+    """Golden spec with another identity. ``near_duplicate``: the same scene reworded (other
+    planet colour); ``review_band``: same place, new time + soundscape (similar enough for the
+    judge); ``rainy_train``: a concept that differs on every distinctness axis."""
+    spec = json.loads((_example_dir() / "spec.json").read_text())
+    h = _digest(prompt)
+    spec["seed"] = int(h[8:15], 16)
+    spec["publish"] = None
+    if kind == "near_duplicate":
+        spec["slug"] = f"fake-red-planet-station-{h[:8]}"
+        spec["viewpoint"] = "viewport of an orbital station"
+        spec["dedup_text"] = NEAR_DUPLICATE_DEDUP
+    elif kind == "review_band":
+        spec["slug"] = f"fake-station-sunrise-{h[:8]}"
+        spec["dedup_text"] = REVIEW_BAND_DEDUP
+    else:
+        spec["slug"] = f"fake-rainy-train-{h[:8]}"
+        spec["concept"] = (
+            "A night train compartment crossing rainy countryside. Fields and telegraph poles "
+            "slide past the wet window while the carriage lamp glows."
+        )
+        spec["viewpoint"] = "train compartment window"
+        spec["setting"] = "rainy countryside"
+        spec["dedup_text"] = RAINY_TRAIN_DEDUP
+    Path("spec.json").write_text(json.dumps(spec, indent=2) + "\n")
+    return spec
+
+
+def _judge_duplicate(prompt: str) -> dict[str, object]:
+    """Duplicate verdict naming the first neighbour slug listed in the prompt."""
+    nearest = None
+    marker = "slug `"
+    start = prompt.find("## Nearest existing concepts")
+    i = prompt.find(marker, max(start, 0))
+    if i >= 0:
+        nearest = prompt[i + len(marker) :].split("`", 1)[0]
+    return {
+        "duplicate": True,
+        "nearest_slug": nearest,
+        "reason": "Same viewpoint, setting, primary motion and weather; only one axis differs.",
+    }
+
+
+def _ideas_mixed() -> dict[str, object]:
+    """Two usable ideas, one copy of the golden concept, one with a malformed dedup_text."""
+    out = _ideas()
+    ideas = out["ideas"]
+    assert isinstance(ideas, list)
+    ideas.append(
+        {
+            "prompt": "Night shift on an orbital station, a red planet turning outside",
+            "purpose": "focus",
+            "dedup_text": NEAR_DUPLICATE_DEDUP,
+        }
+    )
+    ideas.append(
+        {
+            "prompt": "A greenhouse at noon with slow ceiling fans and dripping water",
+            "purpose": "relax",
+            "dedup_text": "greenhouse, noon, fans (not the canonical format)",
+        }
+    )
+    return out
 
 
 def _write_scene(forbidden_import: bool = False) -> list[str]:
@@ -430,6 +520,25 @@ def main() -> int:
         sys.stdout.write("warning: a deprecation notice the CLI printed before the JSON\n")
         _emit(_ok_result(role, prompt, state), session)
         sys.stdout.write("\n(trailing noise)\n")
+        return 0
+
+    spec_kinds = {
+        "spec_near_duplicate": "near_duplicate",
+        "spec_review_band": "review_band",
+        "spec_rainy_train": "rainy_train",
+    }
+    if scenario in spec_kinds and role == "spec_writer":
+        spec = _write_spec_variant(prompt, spec_kinds[scenario])
+        _emit(_fenced(spec, "Wrote spec.json; `lw spec validate` passes."), session)
+        return 0
+    if scenario == "judge_duplicate" and role == "dedup_judge":
+        _emit(_fenced(_judge_duplicate(prompt)), session)
+        return 0
+    if scenario == "ideas_mixed" and role == "ideator":
+        _emit(_fenced(_ideas_mixed()), session)
+        return 0
+    if scenario == "ideas_empty" and role == "ideator":
+        _emit(_fenced({"ideas": []}), session)
         return 0
 
     if scenario == "writes_outside_sandbox":

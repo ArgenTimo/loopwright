@@ -624,11 +624,14 @@ Checks MUST output machine-readable results with `id`, `passed`, `value`, `thres
 
 - Canonical `dedup_text` format (produced by spec_writer, validated by regex):
   `purpose=<sleep|focus|relax>; viewpoint=<...>; setting=<...>; primary_motion=<...>; weather=<...|none>; time=<...>; soundscape=<...>`
-- Embedding model: local `sentence-transformers` (default `all-MiniLM-L6-v2`, configurable). Store normalized vectors in SQLite (`registry(slug, job_id, dedup_text, embedding BLOB, status, published_at, video_id)`).
-- Decision on candidate:
-  - cosine ≥ `cfg.dedup.reject` (0.85) to any non-rejected entry → `REJECTED` (reason includes nearest slug).
-  - `cfg.dedup.review` (0.75) ≤ cosine < 0.85 → `dedup_judge` LLM with top-5 neighbors; `duplicate=true` → `REJECTED`.
-  - Also reject if the tuple `(viewpoint, setting, weather, time)` exactly matches an existing entry.
+- Embedding model: local `sentence-transformers` (default `all-MiniLM-L6-v2`, configurable) when installed (`uv sync --extra dedup`, CPU-only torch index), otherwise a built-in deterministic **hashing embedder** (`hashing-v1`) that needs no download: word uni/bigrams + character 3–5-grams hashed into per-field blocks, with field weights viewpoint 3, setting 3, primary_motion 2, soundscape 2, weather 1, time 1, purpose 0.5, so cosine is the weighted mean of per-field cosines. Store normalized vectors in SQLite (`registry(slug, job_id, dedup_text, embedding BLOB, embedder, status, published_at, video_id, tuple_key, created_at)`); vectors from a different embedder are re-encoded lazily from `dedup_text` (spaces are never mixed).
+- Thresholds are per embedder: `all-MiniLM-L6-v2` uses `cfg.dedup.reject/review` (0.85 / 0.75); `hashing-v1` uses **0.92 / 0.70**, calibrated on a labelled fixture set (16 duplicate pairs scored 0.720–0.988, 16 distinct pairs −0.005–0.885; `tests/registry/fixtures/pairs.json`, re-measured by `tests/registry/test_calibration.py`).
+- Statuses: `candidate` (registered at DEDUP) → `approved` / `rejected` / `scheduled` / `published`, plus `external` for concepts recorded by hand. A `candidate` whose job is in state `REJECTED` is ignored even if the status was never updated.
+- Decision on candidate, in this order (the job's own entry is always excluded, so a resumed DEDUP never matches itself):
+  1. cosine ≥ reject threshold to any non-rejected entry → `REJECTED` (reason includes nearest slug and score).
+  2. exact `(viewpoint, setting, weather, time)` tuple match → `REJECTED` (checked before the judge because it is free).
+  3. review ≤ cosine < reject → `dedup_judge` LLM with top-5 neighbors; `duplicate=true` → `REJECTED`.
+  4. otherwise the candidate is registered (`status="candidate"`) so later jobs see it. Rejected candidates are never registered.
 - `lw registry similar "<text>"` shows top-10 neighbors with scores. `lw registry add-external "<dedup_text>"` records concepts from videos published outside Loopwright.
 
 ---

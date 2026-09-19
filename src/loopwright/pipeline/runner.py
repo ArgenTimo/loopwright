@@ -366,6 +366,20 @@ def _commit(ctx: RunContext, stage: JobState, outcome: Any) -> None:
         sets = ", ".join(f"{k} = ?" for k in cols)
         c.execute(f"UPDATE jobs SET {sets} WHERE id = ?", (*cols.values(), ctx.job_id))
         db._append_event(c, ctx.job_id, "state", row["state"], str(outcome.next), outcome.detail)
+    if outcome.next is JobState.REJECTED:
+        _mark_registry(ctx.db, ctx.job_id, "rejected")
+
+
+def _mark_registry(db: Database, job_id: str, status: str) -> None:
+    """Keep the dedup registry in step with the job's fate (§13). Never fails the pipeline."""
+    try:
+        from loopwright.registry import mark_job
+    except ImportError:  # pragma: no cover - registry is part of the package
+        return
+    try:
+        mark_job(db, job_id, status)
+    except Exception as exc:
+        log.warning("registry mark_job(%s, %s) failed: %s", job_id, status, exc)
 
 
 def run_job(

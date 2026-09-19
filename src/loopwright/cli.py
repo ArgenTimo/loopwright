@@ -124,8 +124,45 @@ def _run_job(job_id: str, until: str = "approval", as_json: bool = False) -> Non
 def ideas(
     n: int = 10, purpose: str | None = None, create: bool = False, as_json: JSON_OPT = False
 ) -> None:
-    """Ask the ideator for concepts (dedup-filtered)."""
-    _not_implemented("M5")
+    """Ask the ideator for concepts (dedup-filtered); --create makes CREATED jobs."""
+    from loopwright.config import load_config
+    from loopwright.paths import get_paths
+    from loopwright.registry.ideas import generate_ideas
+    from loopwright.schema.spec import PURPOSES
+
+    if purpose is not None and purpose not in PURPOSES:
+        typer.echo(f"--purpose must be one of: {', '.join(PURPOSES)}", err=True)
+        raise typer.Exit(2)
+    if not 1 <= n <= 50:
+        typer.echo("--n must be between 1 and 50", err=True)
+        raise typer.Exit(2)
+    try:
+        report = generate_ideas(
+            _db(), load_config(), get_paths(), n=n, purpose=purpose, create=create
+        )
+    except LoopwrightError as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(exc.exit_code) from None
+    if as_json:
+        _emit(report.to_dict(), True)
+        return
+    typer.echo(
+        f"{len(report.kept)} idea(s) kept, {len(report.dropped)} dropped "
+        f"(embedder {report.embedder}, drop at >= {report.review_threshold:.2f})"
+    )
+    for i, item in enumerate(report.kept, 1):
+        near = (
+            f"nearest {item.nearest_slug} {item.nearest_score:.2f}"
+            if item.nearest_slug and item.nearest_score is not None
+            else "registry empty"
+        )
+        typer.echo(f"{i:>2}. [{item.purpose}] {item.prompt}")
+        typer.echo(f"    {item.dedup_text}")
+        typer.echo(f"    {near}" + (f" · job {item.job_id}" if item.job_id else ""))
+    for item in report.dropped:
+        typer.echo(f" x  [{item.purpose}] {item.prompt}\n    dropped: {item.drop_reason}")
+    if create and report.kept:
+        typer.echo("next: lw run <job>")
 
 
 @app.command()
@@ -478,14 +515,52 @@ def assets_approve(asset_id: str) -> None:
 # ------------------------------------------------------------------------------------ registry
 @registry_app.command("similar")
 def registry_similar(text: str, as_json: JSON_OPT = False) -> None:
-    """Top-10 nearest registry concepts."""
-    _not_implemented("M5")
+    """Top-10 nearest registry concepts with cosine scores."""
+    from loopwright.config import load_config
+    from loopwright.registry.dedup import open_registry
+    from loopwright.registry.store import thresholds_for
+
+    if not text.strip():
+        typer.echo("text must not be empty", err=True)
+        raise typer.Exit(2)
+    cfg = load_config()
+    reg = open_registry(_db(), cfg)
+    reject_t, review_t = thresholds_for(reg.embedder.name, cfg)
+    near = reg.similar(text, k=10)
+    if as_json:
+        _emit(
+            {
+                "embedder": reg.embedder.name,
+                "reject": reject_t,
+                "review": review_t,
+                "neighbours": [nb.to_dict() for nb in near],
+            },
+            True,
+        )
+        return
+    typer.echo(f"embedder {reg.embedder.name}: reject >= {reject_t:.2f}, review >= {review_t:.2f}")
+    if not near:
+        typer.echo("registry has no entries")
+    for nb in near:
+        flag = "REJECT" if nb.score >= reject_t else ("review" if nb.score >= review_t else "")
+        typer.echo(f"{nb.score:6.3f} {flag:<6} {nb.slug} [{nb.status}]\n       {nb.dedup_text}")
 
 
 @registry_app.command("add-external")
 def registry_add_external(dedup_text: str) -> None:
     """Record a concept published outside Loopwright."""
-    _not_implemented("M5")
+    from loopwright.config import load_config
+    from loopwright.registry.dedup import open_registry
+    from loopwright.registry.store import InvalidDedupText, slug_from_text, validate_dedup_text
+
+    try:
+        text = validate_dedup_text(dedup_text)
+    except InvalidDedupText as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(2) from None
+    reg = open_registry(_db(), load_config())
+    slug = reg.add(slug_from_text(text, prefix="ext-"), text, status="external")
+    typer.echo(f"added {slug} [external]")
 
 
 # ---------------------------------------------------------------------------------------- spec

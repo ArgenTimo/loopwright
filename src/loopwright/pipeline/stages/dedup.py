@@ -1,5 +1,6 @@
-"""DEDUP stage: registry similarity + judge (ARCHITECTURE §13). The registry lands in M5; until
-then the stage records that it was skipped and lets the job through.
+"""DEDUP stage: registry similarity + judge (ARCHITECTURE §13). The decision lives in
+``loopwright.registry.dedup.check_candidate``. A registry that cannot be imported is a bug, not a
+reason to let duplicates through, so the import is not guarded.
 """
 
 from __future__ import annotations
@@ -18,16 +19,8 @@ NAME = JobState.DEDUP
 def run(ctx: RunContext) -> Outcome:
     spec = load_spec(ctx)
     report_path = ctx.job_dir / "reports" / "dedup.json"
-    try:
-        dedup = importlib.import_module("loopwright.registry.dedup")
-        check = getattr(dedup, "check_candidate", None)
-    except ImportError:
-        check = None
-    if not callable(check):
-        write_json_atomic(report_path, {"skipped": "registry not available"})
-        return Outcome(JobState.AUTHOR, detail={"dedup": "skipped"})
-
-    verdict = check(ctx, spec)
+    dedup = importlib.import_module("loopwright.registry.dedup")
+    verdict = dedup.check_candidate(ctx, spec)
     ctx.check_cancel()
     rejected = bool(getattr(verdict, "rejected", False))
     info: dict[str, Any] = {
@@ -45,4 +38,7 @@ def run(ctx: RunContext) -> Outcome:
             detail={"by": "dedup", **info},
             error=f"duplicate of {info['nearest_slug']}: {info['reason']}"[:1000],
         )
-    return Outcome(JobState.AUTHOR, detail={"dedup": "passed"})
+    return Outcome(
+        JobState.AUTHOR,
+        detail={"dedup": "passed", "judged": bool(info.get("judged")), "score": info.get("score")},
+    )

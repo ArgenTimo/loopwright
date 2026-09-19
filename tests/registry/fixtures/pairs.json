@@ -1,0 +1,167 @@
+{
+ "_doc": "Labelled dedup_text pairs for threshold calibration. duplicate = differ on fewer than two of the six SCENE_AUTHORING \u00a73.4 axes (in meaning); distinct = differ on at least two.",
+ "duplicate": [
+  {
+   "note": "same station, different planet color",
+   "a": "purpose=focus; viewpoint=orbital station viewport; setting=low planetary orbit; primary_motion=slow planet rotation; weather=none; time=station night; soundscape=life support hum and rare relay clicks",
+   "b": "purpose=focus; viewpoint=orbital station viewport; setting=low planetary orbit; primary_motion=slow rotation of a red planet; weather=none; time=station night; soundscape=life support hum and rare relay clicks"
+  },
+  {
+   "note": "identical but for purpose",
+   "a": "purpose=focus; viewpoint=orbital station viewport; setting=low planetary orbit; primary_motion=slow planet rotation; weather=none; time=station night; soundscape=life support hum and rare relay clicks",
+   "b": "purpose=sleep; viewpoint=orbital station viewport; setting=low planetary orbit; primary_motion=slow planet rotation; weather=none; time=station night; soundscape=life support hum and rare relay clicks"
+  },
+  {
+   "note": "reworded viewpoint",
+   "a": "purpose=focus; viewpoint=orbital station viewport; setting=low planetary orbit; primary_motion=slow planet rotation; weather=none; time=station night; soundscape=life support hum and rare relay clicks",
+   "b": "purpose=focus; viewpoint=viewport of an orbital station; setting=low planetary orbit; primary_motion=slow planet rotation; weather=none; time=station night; soundscape=life support hum and rare relay clicks"
+  },
+  {
+   "note": "reworded soundscape",
+   "a": "purpose=focus; viewpoint=orbital station viewport; setting=low planetary orbit; primary_motion=slow planet rotation; weather=none; time=station night; soundscape=life support hum and rare relay clicks",
+   "b": "purpose=focus; viewpoint=orbital station viewport; setting=low planetary orbit; primary_motion=slow planet rotation; weather=none; time=station night; soundscape=hum of life support with occasional relay clicks"
+  },
+  {
+   "note": "plural / inflection changes",
+   "a": "purpose=sleep; viewpoint=train compartment window; setting=rainy countryside; primary_motion=passing fields and telegraph poles; weather=steady rain; time=night; soundscape=wheels on rails and rain on glass",
+   "b": "purpose=sleep; viewpoint=train compartment windows; setting=rainy countryside; primary_motion=passing field and telegraph pole; weather=steady rain; time=night; soundscape=wheels on rails and rain on glass"
+  },
+  {
+   "note": "only the time changes",
+   "a": "purpose=sleep; viewpoint=train compartment window; setting=rainy countryside; primary_motion=passing fields and telegraph poles; weather=steady rain; time=night; soundscape=wheels on rails and rain on glass",
+   "b": "purpose=sleep; viewpoint=train compartment window; setting=rainy countryside; primary_motion=passing fields and telegraph poles; weather=steady rain; time=late evening; soundscape=wheels on rails and rain on glass"
+  },
+  {
+   "note": "only the weather changes",
+   "a": "purpose=sleep; viewpoint=lighthouse lamp room window; setting=remote rocky coast; primary_motion=slow sea swell; weather=light drizzle; time=deep night; soundscape=distant surf wash and soft rain on glass",
+   "b": "purpose=sleep; viewpoint=lighthouse lamp room window; setting=remote rocky coast; primary_motion=slow sea swell; weather=clear; time=deep night; soundscape=distant surf wash and soft rain on glass"
+  },
+  {
+   "note": "only the soundscape changes",
+   "a": "purpose=focus; viewpoint=mountain hut window; setting=alpine valley; primary_motion=drifting valley fog; weather=fog; time=dawn; soundscape=quiet wind and rare fire crackle",
+   "b": "purpose=focus; viewpoint=mountain hut window; setting=alpine valley; primary_motion=drifting valley fog; weather=fog; time=dawn; soundscape=soft stove hiss and distant cowbells"
+  },
+  {
+   "note": "only the primary motion changes",
+   "a": "purpose=relax; viewpoint=cafe window seat; setting=narrow city street; primary_motion=pedestrians with umbrellas passing; weather=light rain; time=evening; soundscape=muffled cafe murmur and rain on the awning",
+   "b": "purpose=relax; viewpoint=cafe window seat; setting=narrow city street; primary_motion=trams gliding past; weather=light rain; time=evening; soundscape=muffled cafe murmur and rain on the awning"
+  },
+  {
+   "note": "word order shuffled in two fields",
+   "a": "purpose=sleep; viewpoint=submarine porthole; setting=deep ocean trench; primary_motion=drifting marine snow; weather=none; time=timeless dark; soundscape=hull creaks and low sonar hum",
+   "b": "purpose=sleep; viewpoint=submarine porthole; setting=trench in the deep ocean; primary_motion=marine snow drifting; weather=none; time=timeless dark; soundscape=hull creaks and low sonar hum"
+  },
+  {
+   "note": "purpose and one word of the time",
+   "a": "purpose=focus; viewpoint=library reading nook window; setting=old university courtyard; primary_motion=falling snow; weather=snowfall; time=late afternoon; soundscape=page turns and a ticking radiator",
+   "b": "purpose=relax; viewpoint=library reading nook window; setting=old university courtyard; primary_motion=falling snow; weather=snowfall; time=afternoon; soundscape=page turns and a ticking radiator"
+  },
+  {
+   "note": "extra adjectives everywhere",
+   "a": "purpose=sleep; viewpoint=lighthouse lamp room window; setting=remote rocky coast; primary_motion=slow sea swell; weather=light drizzle; time=deep night; soundscape=distant surf wash and soft rain on glass",
+   "b": "purpose=sleep; viewpoint=old lighthouse lamp room window; setting=remote rocky northern coast; primary_motion=slow heavy sea swell; weather=light drizzle; time=deep night; soundscape=distant surf wash and soft rain on glass"
+  },
+  {
+   "note": "same cafe, heavier rain wording",
+   "a": "purpose=relax; viewpoint=cafe window seat; setting=narrow city street; primary_motion=pedestrians with umbrellas passing; weather=light rain; time=evening; soundscape=muffled cafe murmur and rain on the awning",
+   "b": "purpose=relax; viewpoint=cafe window seat; setting=narrow city street; primary_motion=pedestrians with umbrellas passing; weather=rain; time=evening; soundscape=muffled cafe murmur with rain on the awning"
+  },
+  {
+   "note": "same hut, synonym for fog motion",
+   "a": "purpose=focus; viewpoint=mountain hut window; setting=alpine valley; primary_motion=drifting valley fog; weather=fog; time=dawn; soundscape=quiet wind and rare fire crackle",
+   "b": "purpose=focus; viewpoint=mountain hut window; setting=alpine valley; primary_motion=valley fog drifting slowly; weather=fog; time=dawn; soundscape=quiet wind and rare fire crackle"
+  },
+  {
+   "note": "viewpoint in entirely different words (heavy axis, no shared tokens)",
+   "a": "purpose=focus; viewpoint=orbital station viewport; setting=low planetary orbit; primary_motion=slow planet rotation; weather=none; time=station night; soundscape=life support hum and rare relay clicks",
+   "b": "purpose=focus; viewpoint=cupola porthole; setting=low planetary orbit; primary_motion=slow planet rotation; weather=none; time=station night; soundscape=life support hum and rare relay clicks"
+  },
+  {
+   "note": "setting replaced and purpose changed (worst single-axis case)",
+   "a": "purpose=focus; viewpoint=mountain hut window; setting=alpine valley; primary_motion=drifting valley fog; weather=fog; time=dawn; soundscape=quiet wind and rare fire crackle",
+   "b": "purpose=sleep; viewpoint=mountain hut window; setting=highland glen; primary_motion=drifting valley fog; weather=fog; time=dawn; soundscape=quiet wind and rare fire crackle"
+  }
+ ],
+ "distinct": [
+  {
+   "note": "different everything: station vs train",
+   "a": "purpose=focus; viewpoint=orbital station viewport; setting=low planetary orbit; primary_motion=slow planet rotation; weather=none; time=station night; soundscape=life support hum and rare relay clicks",
+   "b": "purpose=sleep; viewpoint=train compartment window; setting=rainy countryside; primary_motion=passing fields and telegraph poles; weather=steady rain; time=night; soundscape=wheels on rails and rain on glass"
+  },
+  {
+   "note": "different everything: lighthouse vs hut",
+   "a": "purpose=sleep; viewpoint=lighthouse lamp room window; setting=remote rocky coast; primary_motion=slow sea swell; weather=light drizzle; time=deep night; soundscape=distant surf wash and soft rain on glass",
+   "b": "purpose=focus; viewpoint=mountain hut window; setting=alpine valley; primary_motion=drifting valley fog; weather=fog; time=dawn; soundscape=quiet wind and rare fire crackle"
+  },
+  {
+   "note": "different everything: cafe vs submarine",
+   "a": "purpose=relax; viewpoint=cafe window seat; setting=narrow city street; primary_motion=pedestrians with umbrellas passing; weather=light rain; time=evening; soundscape=muffled cafe murmur and rain on the awning",
+   "b": "purpose=sleep; viewpoint=submarine porthole; setting=deep ocean trench; primary_motion=drifting marine snow; weather=none; time=timeless dark; soundscape=hull creaks and low sonar hum"
+  },
+  {
+   "note": "different everything: library vs station",
+   "a": "purpose=focus; viewpoint=library reading nook window; setting=old university courtyard; primary_motion=falling snow; weather=snowfall; time=late afternoon; soundscape=page turns and a ticking radiator",
+   "b": "purpose=focus; viewpoint=orbital station viewport; setting=low planetary orbit; primary_motion=slow planet rotation; weather=none; time=station night; soundscape=life support hum and rare relay clicks"
+  },
+  {
+   "note": "same viewpoint, new setting and motion",
+   "a": "purpose=sleep; viewpoint=train compartment window; setting=rainy countryside; primary_motion=passing fields and telegraph poles; weather=steady rain; time=night; soundscape=wheels on rails and rain on glass",
+   "b": "purpose=sleep; viewpoint=train compartment window; setting=snowy mountain pass; primary_motion=pine forests sliding by; weather=snowfall; time=night; soundscape=wheels on rails and rain on glass"
+  },
+  {
+   "note": "same setting, new viewpoint and soundscape",
+   "a": "purpose=sleep; viewpoint=lighthouse lamp room window; setting=remote rocky coast; primary_motion=slow sea swell; weather=light drizzle; time=deep night; soundscape=distant surf wash and soft rain on glass",
+   "b": "purpose=sleep; viewpoint=fishing boat cabin porthole; setting=remote rocky coast; primary_motion=rocking horizon; weather=light drizzle; time=deep night; soundscape=creaking timber and rigging taps"
+  },
+  {
+   "note": "weather and time change",
+   "a": "purpose=relax; viewpoint=cafe window seat; setting=narrow city street; primary_motion=pedestrians with umbrellas passing; weather=light rain; time=evening; soundscape=muffled cafe murmur and rain on the awning",
+   "b": "purpose=relax; viewpoint=cafe window seat; setting=narrow city street; primary_motion=pedestrians with umbrellas passing; weather=clear; time=early morning; soundscape=muffled cafe murmur and rain on the awning"
+  },
+  {
+   "note": "weather and soundscape change",
+   "a": "purpose=focus; viewpoint=mountain hut window; setting=alpine valley; primary_motion=drifting valley fog; weather=fog; time=dawn; soundscape=quiet wind and rare fire crackle",
+   "b": "purpose=focus; viewpoint=mountain hut window; setting=alpine valley; primary_motion=drifting valley fog; weather=clear; time=dawn; soundscape=birdsong and a distant stream"
+  },
+  {
+   "note": "time and soundscape change",
+   "a": "purpose=focus; viewpoint=library reading nook window; setting=old university courtyard; primary_motion=falling snow; weather=snowfall; time=late afternoon; soundscape=page turns and a ticking radiator",
+   "b": "purpose=focus; viewpoint=library reading nook window; setting=old university courtyard; primary_motion=falling snow; weather=snowfall; time=midnight; soundscape=wind against the panes and a clock chime"
+  },
+  {
+   "note": "motion and weather change",
+   "a": "purpose=sleep; viewpoint=lighthouse lamp room window; setting=remote rocky coast; primary_motion=slow sea swell; weather=light drizzle; time=deep night; soundscape=distant surf wash and soft rain on glass",
+   "b": "purpose=sleep; viewpoint=lighthouse lamp room window; setting=remote rocky coast; primary_motion=rotating lamp beam over still water; weather=clear; time=deep night; soundscape=distant surf wash and soft rain on glass"
+  },
+  {
+   "note": "viewpoint and time change",
+   "a": "purpose=sleep; viewpoint=submarine porthole; setting=deep ocean trench; primary_motion=drifting marine snow; weather=none; time=timeless dark; soundscape=hull creaks and low sonar hum",
+   "b": "purpose=sleep; viewpoint=research habitat dome; setting=deep ocean trench; primary_motion=drifting marine snow; weather=none; time=simulated morning; soundscape=hull creaks and low sonar hum"
+  },
+  {
+   "note": "setting and weather change",
+   "a": "purpose=sleep; viewpoint=train compartment window; setting=rainy countryside; primary_motion=passing fields and telegraph poles; weather=steady rain; time=night; soundscape=wheels on rails and rain on glass",
+   "b": "purpose=sleep; viewpoint=train compartment window; setting=desert plateau; primary_motion=passing fields and telegraph poles; weather=none; time=night; soundscape=wheels on rails and rain on glass"
+  },
+  {
+   "note": "motion and time change",
+   "a": "purpose=focus; viewpoint=orbital station viewport; setting=low planetary orbit; primary_motion=slow planet rotation; weather=none; time=station night; soundscape=life support hum and rare relay clicks",
+   "b": "purpose=focus; viewpoint=orbital station viewport; setting=low planetary orbit; primary_motion=aurora rippling over the night side; weather=none; time=orbital dawn; soundscape=life support hum and rare relay clicks"
+  },
+  {
+   "note": "motion and soundscape change",
+   "a": "purpose=focus; viewpoint=orbital station viewport; setting=low planetary orbit; primary_motion=slow planet rotation; weather=none; time=station night; soundscape=life support hum and rare relay clicks",
+   "b": "purpose=focus; viewpoint=orbital station viewport; setting=low planetary orbit; primary_motion=docking shuttle lights drifting; weather=none; time=station night; soundscape=muffled radio chatter and air handlers"
+  },
+  {
+   "note": "three light axes change",
+   "a": "purpose=relax; viewpoint=cafe window seat; setting=narrow city street; primary_motion=pedestrians with umbrellas passing; weather=light rain; time=evening; soundscape=muffled cafe murmur and rain on the awning",
+   "b": "purpose=relax; viewpoint=cafe window seat; setting=narrow city street; primary_motion=pedestrians with umbrellas passing; weather=snowfall; time=night; soundscape=quiet jazz piano and cups clinking"
+  },
+  {
+   "note": "weather and time change but share words",
+   "a": "purpose=relax; viewpoint=cafe window seat; setting=narrow city street; primary_motion=pedestrians with umbrellas passing; weather=light rain; time=evening; soundscape=muffled cafe murmur and rain on the awning",
+   "b": "purpose=relax; viewpoint=cafe window seat; setting=narrow city street; primary_motion=pedestrians with umbrellas passing; weather=light snow; time=early morning; soundscape=muffled cafe murmur and rain on the awning"
+  }
+ ]
+}

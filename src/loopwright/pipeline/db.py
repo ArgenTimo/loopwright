@@ -143,6 +143,36 @@ class EventRow:
         }
 
 
+@dataclass
+class RegistryRow:
+    slug: str
+    job_id: str | None
+    dedup_text: str
+    embedding: bytes | None
+    embedder: str | None
+    status: str
+    published_at: str | None
+    video_id: str | None
+    tuple_key: str | None
+    job_state: str | None = None  # state of the owning job, when it still exists
+
+    @classmethod
+    def from_row(cls, r: sqlite3.Row) -> RegistryRow:
+        keys = r.keys()
+        return cls(
+            slug=r["slug"],
+            job_id=r["job_id"],
+            dedup_text=r["dedup_text"],
+            embedding=r["embedding"],
+            embedder=r["embedder"],
+            status=r["status"],
+            published_at=r["published_at"],
+            video_id=r["video_id"],
+            tuple_key=r["tuple_key"],
+            job_state=r["job_state"] if "job_state" in keys else None,
+        )
+
+
 class Database:
     def __init__(self, path: Path | None = None) -> None:
         self.path = Path(path) if path is not None else get_paths().db
@@ -188,7 +218,22 @@ class Database:
                 "INSERT OR IGNORE INTO meta(key, value) VALUES ('schema_version', ?)",
                 (str(SCHEMA_VERSION),),
             )
+            self._migrate_registry(conn)
             self._initialized = True
+
+    @staticmethod
+    def _migrate_registry(conn: sqlite3.Connection) -> None:
+        """Additive M5 columns on ``registry`` (older databases were created without them)."""
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(registry)").fetchall()}
+        for name in ("embedder", "created_at"):
+            if name not in cols:
+                try:
+                    conn.execute(f"ALTER TABLE registry ADD COLUMN {name} TEXT")
+                except sqlite3.OperationalError as e:  # another process added it first
+                    if "duplicate column" not in str(e).lower():
+                        raise
+        conn.execute("CREATE INDEX IF NOT EXISTS registry_tuple ON registry(tuple_key)")
+        conn.execute("CREATE INDEX IF NOT EXISTS registry_job ON registry(job_id)")
 
     def close(self) -> None:
         conn = getattr(self._local, "conn", None)
@@ -339,6 +384,94 @@ class Database:
     def last_event_seq(self) -> int:
         r = self._conn().execute("SELECT COALESCE(MAX(seq), 0) AS m FROM events").fetchone()
         return int(r["m"])
+
+    # -- registry (§13) ----------------------------------------------------------------------
+    _REGISTRY_SELECT = (
+        "SELECT r.*, j.state AS job_state FROM registry r LEFT JOIN jobs j ON j.id = r.job_id"
+    )
+
+    def registry_upsert(
+        self,
+        slug: str,
+        dedup_text: str,
+        *,
+        embedding: bytes | None,
+        embedder: str | None,
+        status: str,
+        tuple_key: str | None,
+        job_id: str | None = None,
+        published_at: str | None = None,
+        video_id: str | None = None,
+    ) -> None:
+        with self.tx() as c:
+            c.execute(
+                "INSERT INTO registry(slug, job_id, dedup_text, embedding, status, published_at,"
+                " video_id, tuple_key, embedder, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)"
+                " ON CONFLICT(slug) DO UPDATE SET job_id = excluded.job_id,"
+                " dedup_text = excluded.dedup_text, embedding = excluded.embedding,"
+                " status = excluded.status, tuple_key = excluded.tuple_key,"
+                " embedder = excluded.embedder,"
+                " published_at = COALESCE(excluded.published_at, registry.published_at),"
+                " video_id = COALESCE(excluded.video_id, registry.video_id)",
+                (
+                    slug,
+                    job_id,
+                    dedup_text,
+                    embedding,
+                    status,
+                    published_at,
+                    video_id,
+                    tuple_key,
+                    embedder,
+                    utcnow(),
+                ),
+            )
+
+    def registry_get(self, slug: str) -> RegistryRow | None:
+        r = self._conn().execute(self._REGISTRY_SELECT + " WHERE r.slug = ?", (slug,)).fetchone()
+        return RegistryRow.from_row(r) if r else None
+
+    def registry_rows(self, job_id: str | None = None) -> list[RegistryRow]:
+        q = self._REGISTRY_SELECT
+        params: list[Any] = []
+        if job_id is not None:
+            q += " WHERE r.job_id = ?"
+            params.append(job_id)
+        q += " ORDER BY r.rowid"
+        return [RegistryRow.from_row(r) for r in self._conn().execute(q, params).fetchall()]
+
+    def registry_set_embedding(self, slug: str, embedding: bytes, embedder: str) -> None:
+        with self.tx() as c:
+            c.execute(
+                "UPDATE registry SET embedding = ?, embedder = ? WHERE slug = ?",
+                (embedding, embedder, slug),
+            )
+
+    def registry_set_status(
+        self,
+        *,
+        status: str,
+        slug: str | None = None,
+        job_id: str | None = None,
+        published_at: str | None = None,
+        video_id: str | None = None,
+    ) -> int:
+        """Set the status of one entry (``slug``) or of every entry of ``job_id``; returns the
+        number of rows changed."""
+        if (slug is None) == (job_id is None):
+            raise ValueError("exactly one of slug / job_id is required")
+        key, value = ("slug", slug) if slug is not None else ("job_id", job_id)
+        with self.tx() as c:
+            cur = c.execute(
+                "UPDATE registry SET status = ?, published_at = COALESCE(?, published_at),"
+                f" video_id = COALESCE(?, video_id) WHERE {key} = ?",
+                (status, published_at, video_id, value),
+            )
+        return int(cur.rowcount or 0)
+
+    def registry_delete(self, slug: str) -> None:
+        with self.tx() as c:
+            c.execute("DELETE FROM registry WHERE slug = ?", (slug,))
 
     # -- quota ------------------------------------------------------------------------------
     def quota_used(self, day: str) -> int:

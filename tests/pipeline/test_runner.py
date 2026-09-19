@@ -101,9 +101,14 @@ def test_happy_path_reaches_approval_with_all_outputs(pipe, fast_heavy):
         "publish/metadata.json",
     ):
         assert (jd / rel).is_file(), rel
-    assert json.loads((jd / "reports/dedup.json").read_text()) == {
-        "skipped": "registry not available"
-    }
+    # M5: the registry exists, so DEDUP really runs (it was a recorded skip before M5). The first
+    # job in an empty registry passes without a judge call and is registered as a candidate.
+    dedup = json.loads((jd / "reports/dedup.json").read_text())
+    assert dedup["rejected"] is False and dedup["judged"] is False and dedup["neighbours"] == []
+    assert dedup["registered_slug"] == spec.slug
+    assert [(r.slug, r.job_id, r.status) for r in pipe.db.registry_rows()] == [
+        (spec.slug, job_id, "candidate")
+    ]
     assert json.loads((jd / "reports/critique_1.json").read_text())["computed_pass"] is True
     assert not list(jd.rglob("*.part*"))
 

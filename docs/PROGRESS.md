@@ -27,7 +27,7 @@ DoD: see ARCHITECTURE §18 M8 (API tests, cancellation tests, manual acceptance 
 - [ ] manual acceptance with real CLI (evidence recorded here)
 Known issues:
 
-## M5 — Dedup registry + judge + ideator        status: not started
+## M5 — Dedup registry + judge + ideator        status: in progress (subagent in flight)
 DoD: Near-duplicate prompt is rejected; distinct prompt passes.
 - [ ] slice: embeddings (sentence-transformers) + SQLite registry store
 - [ ] slice: dedup decision (reject/review thresholds, exact tuple match) + dedup_judge role
@@ -37,11 +37,11 @@ Known issues:
 ## M4 — LLM bridge, roles, contracts, sandbox, critique loop        status: in progress
 DoD: `lw new "..." --run-until approval` completes end-to-end on 3 different prompts with the real CLI.
 - [x] shared contracts: llm/contracts.py (AuthorReport, Critique + computed_pass, DedupVerdict, IdeaList), pipeline/context.py (RunContext: cancel token + event emitter) — committed
-- [ ] X: bridge (`claude -p`, stdin prompt, env scrubbing, process group, timeout, quota detection, contract retry, call logs) + fake `claude` executable with scenarios — subagent in flight
-- [ ] Y: prompts/*.md.j2 (7 roles) + llm/roles.py + template contract tests against the fake — subagent in flight
-- [ ] Z: pipeline runner + stages SPEC…AWAITING_APPROVAL, sandbox verification, WAITING_QUOTA/CANCELLED/resume, review/approve/reject/revise/stop — subagent in flight
-- [ ] integrate, full gate
-- [ ] acceptance: 3 prompts end to end with the real CLI, each role exercised at least once (M5 roles dedup_judge/ideator exercised in M5)
+- [x] bridge (`claude -p`, stdin prompt, `--tools ""` for tool-less roles, env scrubbing, process group kill, timeout, quota table + reset hints, one contract retry via --resume, per-attempt logs) + fake `claude` executable (role-aware scenario queue) — 50 tests, 1 real-CLI call verified
+- [x] prompts/*.md.j2 (7 roles + `_shared.j2`) + llm/roles.py; every template rendered, contract example validated, and run through the bridge against the fake — 89 tests
+- [x] pipeline runner + stages SPEC, DEDUP (hook), AUTHOR, CHECK, CRITIQUE, AUDIO, AUDIO_QC (+ mastered excerpt + preview.mp4), METADATA, AWAITING_APPROVAL; sandbox with quarantine; WAITING_QUOTA/CANCELLED/FAILED resume; crash-resume tested at all 8 stages (before/after work); review/approve/reject/revise/stop — 100 fast + 4 slow tests
+- [x] integrated: fast tier 1703 passed in 138 s; mypy clean (strict set + pipeline/llm)
+- [ ] acceptance: 3 prompts end to end with the real CLI, each role exercised at least once — run 1 in flight in an isolated worktree (scratchpad/accept; sandbox check would revert concurrent edits in this checkout, D-031)
 Known issues: brief for the agents is in the session scratchpad (m4_brief.md); if the session dies, re-derive from ARCHITECTURE §10–§11 and the interfaces in llm/contracts.py + pipeline/context.py.
 
 ## M3 — Audio engine        status: done (2026-09-19)

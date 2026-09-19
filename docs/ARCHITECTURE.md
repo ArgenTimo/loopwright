@@ -502,7 +502,7 @@ class LLMCall:
 def run(call: LLMCall) -> LLMResult   # parsed output, session_id, num_turns, duration, raw path
 ```
 Implementation requirements:
-- Subprocess: `claude -p <prompt> --output-format json --model <cfg.llm.model> --max-turns <n> --allowedTools <...>` plus `--resume <session>` when revising. Verify flag names against `claude --help` of the installed version during M4 and record them in `DECISIONS.md`.
+- Subprocess: `claude -p --output-format json --model <cfg.llm.model> --max-turns <n> --allowedTools <tool> …` plus `--resume <session>` when revising; the **prompt is sent on stdin** (never in argv). Tool-less roles pass `--tools ""` instead of `--allowedTools`. Verified against CLI 2.1.273 (D-002, D-027).
 - Env: copy of parent env with `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` removed (H2), plus `LW_RUNTIME=1` (turns the repository's development hooks into no-ops for runtime calls; `jobs/CLAUDE.md` redirects the model away from builder instructions).
 - Hard timeout with process-group kill.
 - Output extraction: take the CLI JSON `result` text; extract the **last** fenced ```json block; validate with `output_model`. On failure: one retry via `--resume` with the validation error text appended. Second failure → stage error.
@@ -515,12 +515,14 @@ Implementation requirements:
 | Role | Input | Output model | Tools | max_turns |
 |---|---|---|---|---|
 | `ideator` | registry summary, season/purpose hints, N | `IdeaList` | Read | 3 |
-| `spec_writer` | user prompt, SCENE_AUTHORING.md §3/§4/§11, effect catalog JSON, nearest registry items | `SceneSpec` | Read, Bash(`lw effects list*`, `lw assets search*`, `lw spec validate*`) | 12 |
+| `spec_writer` | user prompt, SCENE_AUTHORING.md §3/§4/§11, effect catalog JSON, nearest registry items | `SceneSpec` | Read, Write, Edit (it must create `spec.json`), Bash(`lw effects list:*`, `lw assets search:*`, `lw spec validate:*`) | 12 |
 | `dedup_judge` | candidate dedup_text + top-5 neighbors | `DedupVerdict {duplicate: bool, nearest_slug, reason}` | none | 1 |
 | `scene_author` | spec.json, SCENE_AUTHORING.md (full), golden example path | `AuthorReport` | Read, Write, Edit, Glob, Grep, Bash(`lw preview*`, `lw check*`, `lw effects list*`, `lw assets search*`, `lw assets fetch*`, `python -m pytest jobs/*`) | 60 |
 | `scene_reviser` | same + latest `critique_N.json` / `audio_qc.json` | `AuthorReport` | same as author | 40 |
 | `critic` | preview PNGs, spec.json, SCENE_AUTHORING.md §10 rubric | `Critique` | Read | 6 |
 | `metadata_writer` | spec, preview contact sheet, SCENE_AUTHORING.md §12 | `PublishPlan` | Read | 4 |
+
+Bash permissions use the CLI's prefix form `Bash(<command prefix>:*)` (matches the bare command or the prefix followed by arguments); roles are told to run one plain command per Bash call (no `cd`, `uv run`, pipes, `&&`, redirects). User prompts and human notes are wrapped in `<user_prompt>` / `<human_note>` tags and declared to be data. The first line of every prompt is `ROLE: <role>`.
 
 Prompt templates MUST instruct the model to read the referenced doc sections from disk (not paste the full docs inline) and MUST include the job id, paths, purpose, and the exact output contract.
 

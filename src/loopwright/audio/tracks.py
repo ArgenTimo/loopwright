@@ -203,9 +203,9 @@ class _GrainStream:
         self.usage = usage
         self.next_start = 0
         self.fade_in = max(1, int(0.02 * sr))
-        self.pending = self._draw(0)
         self.placed = 0
-        self.collisions = 0
+        self.collisions = 0  # must exist before the first draw: it may collide with the other chain
+        self.pending = self._draw(0)
 
     def _draw(self, at: int) -> _Grain:
         rng = self.rng

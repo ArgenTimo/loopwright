@@ -365,19 +365,19 @@ def build_audio(spec: SceneSpec, ac: AudioCtx) -> Mix: ...
 ### 8.2 Components (`loopwright.audio`)
 ```python
 # sources
-SynthNoise(color: Literal["white","pink","brown"])
-SynthDrone(base_hz, partials: list[tuple[ratio, gain_db]], detune_cents=3)   # tonal, no melody
-SynthImpulses(rate_hz, decay_ms, jitter)                                     # crackle/clicks/drips base
+SynthNoise(color: Literal["white","pink","brown"], gain_db=0.0)
+SynthDrone(base_hz, partials: list[tuple[ratio, gain_db]], detune_cents=3, drift_period_s=(20,60), gain_db=0.0)   # tonal, no melody
+SynthImpulses(rate_hz, decay_ms=30, jitter=0.5, color: Literal["click","drip","crackle"]="click", gain_db=0.0)  # jitter 0 = regular … 1 = Poisson
 # filters / modulators
 LowPass(hz), HighPass(hz), BandPass(lo, hi), Shelf(hz, gain_db, kind)
 SlowLFO(period_s: tuple[float,float], depth_db)   # period re-drawn each cycle -> non-periodic
-Reverb(mix, size)                                  # simple Freeverb-style, deterministic
+Reverb(mix=0.2, size=0.5, damp=0.4)                # Freeverb-style, deterministic; meant for event buses
 # tracks
-Bed(name, source, filters=[], gain_db, lfo=None, width=0.8)
-GranularTexture(name, pool: AssetPool, grain_s=(min,max), overlap=0.5, gain_db, pitch_semitones=(lo,hi), width)
+Bed(name, source, filters=[], gain_db=0.0, lfo=None, width=0.8, pan=0.0)      # width: delayed-side M/S, keep ≤ 0.9 (1.0 → L/R correlation 0)
+GranularTexture(name, pool: AssetPool, grain_s=(min,max), overlap=0.5, gain_db, pitch_semitones=(lo,hi), width=0.8, pan=0.0, no_repeat_window_s=300)
 EventTrack(name, pool: AssetPool, rate_per_min, min_gap_s, gain_db=(lo,hi), pan=(lo,hi),
            pitch_semitones=(lo,hi), reverb=0.0, no_repeat_window_s=300)
-RhythmTrack(name, pool_or_source, pattern_s: list[float], period_s=(lo,hi), jitter_ms, gain_db, accent_db)
+RhythmTrack(name, pool_or_source, pattern_s: list[float], period_s=(lo,hi), jitter_ms=15, gain_db=0.0, accent_db=3.0, width=0.6)
 # mix
 Mix(target_lufs: float, tracks: list, true_peak_dbtp=-1.5, lowcut_hz=25, highshelf=(10000, -3))
 ```
@@ -387,6 +387,7 @@ Mix(target_lufs: float, tracks: list, true_peak_dbtp=-1.5, lowcut_hz=25, highshe
 ### 8.3 Asset library
 - `assets/audio/manifest.jsonl` rows: `{id, file, tags[], duration_s, sr, channels, license:"CC0", source:"freesound", source_url, author, freesound_id, loudness_lufs, added_at}`.
 - `AssetLibrary.query(tags: list[str], min_duration_s=0, max_duration_s=None, license="CC0", k: int|None=None) -> AssetPool` — matches ANY-of tags ranked by tag overlap; empty pool raises `AssetPoolEmpty` with suggestions (nearest tags).
+- Built-in **procedural assets** are always available without network or files (ids `proc:click_soft`, `proc:click_relay`, `proc:drip`, `proc:bubble`, `proc:creak`, `proc:hum_60hz`, `proc:wind_gust`, `proc:water_lap`, `proc:rain_wash`, `proc:crackle`; license CC0, source `procedural`, status `approved`). Fetched assets carry `status: pending|approved`.
 - `lw assets search "<text>" [--json]` — local search.
 - `lw assets fetch "<freesound query>" --tags a,b --limit 10` — Freesound API search with filter `license:"Creative Commons 0"`, downloads HQ preview or original (if OAuth configured), converts to 48 kHz FLAC, normalizes to −23 LUFS, appends manifest. Runtime LLMs MAY call this tool (allowed in sandbox) but fetched assets land in a `pending` state visible in the human gate summary.
 
@@ -409,7 +410,7 @@ Computed on a **10-minute sample** during AUDIO_QC and on the full file during R
 | Repetition | normalized autocorrelation of 100 ms RMS envelope, lags 10 s–20 min, peak ≤ 0.6 |
 | Stereo | correlation ≥ 0.1 (mono compatible) |
 | DC offset | \|mean\| < 1e-4 |
-| Event density | measured events/min within ±30 % of declared `rate_per_min` |
+| Event density | measured events/min within ±30 % of declared `rate_per_min` — **advisory (warning only)**: events are mixed 6–18 dB under the bed, so onsets on the mix envelope cannot be counted reliably (D-026) |
 | Asset license | every used asset has `license == "CC0"` and non-pending status at final render |
 
 ---

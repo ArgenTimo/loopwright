@@ -236,7 +236,9 @@ Alarms, sirens, phone rings or vibration, notification-like chimes, doorbells, k
 ### 7.4 Asset usage
 - Search first: `lw assets search "<words>" --json`. Fetch only if nothing fits: `lw assets fetch "<query>" --tags a,b --limit 5` (CC0 only; fetched assets are pending human approval).
 - Every event pool should have **≥ 3 variants**, or use `pitch_semitones=(-1, 1)` and gain ranges so no identical one-shot repeats within 5 minutes.
-- Pan events randomly within ±0.6. Keep beds wide (`width` 0.7–0.9) and centered.
+- Pan events randomly within ±0.6. Keep beds wide (`width` 0.7–0.9, never 1.0 — it fails the mono-compatibility check) and centered.
+- Built-in procedural assets always exist (no fetch needed): tags `click`/`relay`/`mechanical`, `drip`/`water`, `bubble`/`underwater`, `creak`/`hull`, `hum`/`machine`/`low`, `wind`/`air`/`gust`, `water`/`lap`/`wave`, `rain`/`wash`, `crackle`/`fire`. With a one-asset pool, give grains/events a pitch range so repeats differ.
+- `Reverb` is for event buses (`EventTrack(reverb=…)`), not for beds.
 
 ```python
 from loopwright.audio import (Mix, Bed, GranularTexture, EventTrack, RhythmTrack,

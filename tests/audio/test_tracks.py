@@ -426,3 +426,17 @@ def test_asset_tracks_render_fast(lib: AssetLibrary) -> None:
     factor = seconds / wall
     print(f"\nasset tracks: {seconds:.0f} s audio in {wall:.2f} s -> {factor:.0f}x realtime")
     assert factor > 40 / 1.5  # budget 40x with the testing-policy 1.5 margin
+
+
+def test_granular_single_short_asset_pool_survives_first_draw_collision(lib: AssetLibrary) -> None:
+    """Regression: with a one-asset pool the second grain chain collides with the first chain's
+    reserved bucket on its very first draw; the counters must exist before that draw (this
+    crashed the golden scene's hull hum)."""
+    ac = ctx(lib, seconds=20.0)
+    pool = ac.assets.query(["hum", "machine", "low"], min_duration_s=8)
+    track = GranularTexture("hum", pool, grain_s=(4, 9), gain_db=-12, pitch_semitones=(-1, 0))
+    track.setup(ac)
+    out = track.render(ac.sr * 20)
+    assert out.shape == (ac.sr * 20, 2) and np.isfinite(out).all()
+    assert float(np.abs(out).max()) > 0.0
+    assert track.collisions >= 1  # the tiny pool necessarily collides; it must not raise

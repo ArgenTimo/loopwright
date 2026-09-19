@@ -1,0 +1,151 @@
+{
+  "kind": "audio",
+  "passed": true,
+  "checks": [
+    {
+      "id": "A1",
+      "name": "loudness",
+      "passed": true,
+      "warning": false,
+      "value": -17.58,
+      "threshold": "-17±1 LU",
+      "details": {
+        "target_lufs": -17.0,
+        "delta_lu": -0.58,
+        "seconds": 180.0
+      },
+      "fix_hint": null,
+      "duration_s": 0.0
+    },
+    {
+      "id": "A2",
+      "name": "true peak",
+      "passed": true,
+      "warning": false,
+      "value": -3.16,
+      "threshold": -1.0,
+      "details": {},
+      "fix_hint": null,
+      "duration_s": 0.0
+    },
+    {
+      "id": "A3",
+      "name": "silence gaps",
+      "passed": true,
+      "warning": false,
+      "value": 0.0,
+      "threshold": 3.0,
+      "details": {
+        "silent_windows": 0,
+        "rms_dbfs": -60.0
+      },
+      "fix_hint": null,
+      "duration_s": 0.0
+    },
+    {
+      "id": "A4",
+      "name": "harshness",
+      "passed": true,
+      "warning": false,
+      "value": 0.0,
+      "threshold": 0.1,
+      "details": {
+        "max_share": 0.0,
+        "windows": 6,
+        "hz": 8000.0
+      },
+      "fix_hint": null,
+      "duration_s": 0.0
+    },
+    {
+      "id": "A5",
+      "name": "loudness jumps",
+      "passed": true,
+      "warning": false,
+      "value": 0.43,
+      "threshold": 6.0,
+      "details": {
+        "at_s": 50.0,
+        "windows": 178
+      },
+      "fix_hint": null,
+      "duration_s": 0.0
+    },
+    {
+      "id": "A6",
+      "name": "repetition",
+      "passed": true,
+      "warning": false,
+      "value": 0.3,
+      "threshold": 0.6,
+      "details": {
+        "lag_s": 73.6,
+        "min_lag_s": 10.0,
+        "max_lag_s": 1200.0
+      },
+      "fix_hint": null,
+      "duration_s": 0.0
+    },
+    {
+      "id": "A7",
+      "name": "stereo correlation",
+      "passed": true,
+      "warning": false,
+      "value": 0.331,
+      "threshold": 0.1,
+      "details": {},
+      "fix_hint": null,
+      "duration_s": 0.0
+    },
+    {
+      "id": "A8",
+      "name": "dc offset",
+      "passed": true,
+      "warning": false,
+      "value": 2.46e-06,
+      "threshold": 0.0001,
+      "details": {},
+      "fix_hint": null,
+      "duration_s": 0.0
+    },
+    {
+      "id": "A9",
+      "name": "event density",
+      "passed": true,
+      "warning": false,
+      "value": 0.0,
+      "threshold": "0.6±30%",
+      "details": {
+        "declared_per_min": 0.6,
+        "onsets": 0,
+        "expected_onsets": 1.8,
+        "tolerance_onsets": 2.7,
+        "seconds": 180.0,
+        "onset_times_s": []
+      },
+      "fix_hint": null,
+      "duration_s": 0.0
+    },
+    {
+      "id": "A10",
+      "name": "asset license",
+      "passed": true,
+      "warning": false,
+      "value": 0,
+      "threshold": 0,
+      "details": {
+        "used": 3,
+        "non_cc0": [],
+        "pending": [],
+        "final": true
+      },
+      "fix_hint": null,
+      "duration_s": 0.0
+    }
+  ],
+  "engine_api_version": "1.0",
+  "git_sha": null,
+  "created_at": "2026-09-19T16:07:23+00:00",
+  "job_id": "orbital_observatory",
+  "summary": "10/10 passed"
+}

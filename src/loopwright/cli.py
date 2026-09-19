@@ -108,13 +108,16 @@ def new(
 
 
 def _run_job(job_id: str, until: str = "approval", as_json: bool = False) -> None:
-    try:
-        from loopwright.pipeline.runner import run_job
-    except ImportError:
-        _not_implemented("M4")
-        return
+    from loopwright.pipeline.runner import exit_code, run_job
+
     result = run_job(job_id, until=until)
-    _emit(result, as_json, f"{job_id}: {result['state']}")
+    text = f"{job_id}: {result['state']}"
+    if result.get("error"):
+        text += f" — {result['error']}"
+    _emit(result, as_json, text)
+    code = exit_code(result)
+    if code:
+        raise typer.Exit(code)
 
 
 @app.command()
@@ -158,16 +161,36 @@ def status(job: Annotated[str | None, typer.Argument()] = None, as_json: JSON_OP
 
 @app.command()
 def run(job: str, until: str = "approval", as_json: JSON_OPT = False) -> None:
-    """Continue the pipeline from the job's current state."""
+    """Continue (or resume) the pipeline from the job's current state."""
+    from loopwright.pipeline.runner import UNTIL, exit_code, run_job
+
+    if until not in UNTIL:
+        typer.echo(f"--until must be one of: {', '.join(UNTIL)}", err=True)
+        raise typer.Exit(2)
     db = _db()
     j = _resolve_job(db, job)
-    _run_job(j.id, until=until, as_json=as_json)
+    result = run_job(j.id, until=until)
+    text = f"{j.id}: {result['state']}"
+    if result.get("error"):
+        text += f"\n  {result['error']}"
+    _emit(result, as_json, text)
+    raise typer.Exit(exit_code(result))
 
 
 @app.command()
 def stop(job: str, as_json: JSON_OPT = False) -> None:
     """Cancel the running stage; job -> CANCELLED (workspace kept)."""
-    _not_implemented("M8")
+    from loopwright.pipeline.runner import stop_job
+
+    db = _db()
+    j = _resolve_job(db, job)
+    try:
+        after = stop_job(db, j.id)
+    except LoopwrightError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(2) from None
+    _emit(after.to_dict(), as_json, f"{after.id}: {after.state}")
+    raise typer.Exit(0 if after.state == "CANCELLED" else 1)
 
 
 @app.command()
@@ -237,27 +260,99 @@ def check(
 
 
 @app.command()
-def review(job: str) -> None:
+def review(
+    job: str,
+    open_preview: Annotated[
+        bool | None,
+        typer.Option("--open/--no-open", help="Open preview.mp4 (default: only on a terminal)"),
+    ] = None,
+    as_json: JSON_OPT = False,
+) -> None:
     """Print the approval-gate summary and open the preview."""
-    _not_implemented("M4")
+    from loopwright.pipeline import review as gate
+
+    db = _db()
+    j = _resolve_job(db, job)
+    summary = gate.review_summary(db, j.id)
+    _emit(summary, as_json, gate.format_review(summary))
+    wants_open = sys.stdout.isatty() and not as_json if open_preview is None else open_preview
+    if wants_open and summary["preview"] and not gate.open_preview(summary["preview"]):
+        typer.echo("(no xdg-open available; open the preview path manually)", err=True)
 
 
 @app.command()
-def approve(job: str, publish_at: str | None = None) -> None:
+def approve(
+    job: str,
+    publish_at: Annotated[
+        str | None, typer.Option("--publish-at", help="ISO-8601; default: next free slot")
+    ] = None,
+    as_json: JSON_OPT = False,
+) -> None:
     """Approve a job for final render (and scheduling)."""
-    _not_implemented("M4")
+    from loopwright.pipeline import review as gate
+
+    db = _db()
+    j = _resolve_job(db, job)
+    try:
+        after = gate.approve_job(db, j.id, publish_at)
+    except LoopwrightError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(exc.exit_code) from None
+    _emit(
+        after.to_dict(),
+        as_json,
+        f"{after.id}: {after.state}, publish_at {after.publish_at} — next: lw render {after.id}",
+    )
 
 
 @app.command()
-def reject(job: str, reason: str = typer.Option(..., "--reason")) -> None:
+def reject(
+    job: str, reason: str = typer.Option(..., "--reason"), as_json: JSON_OPT = False
+) -> None:
     """Reject a job."""
-    _not_implemented("M4")
+    from loopwright.pipeline import review as gate
+
+    db = _db()
+    j = _resolve_job(db, job)
+    try:
+        after = gate.reject_job(db, j.id, reason)
+    except LoopwrightError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(exc.exit_code) from None
+    _emit(after.to_dict(), as_json, f"{after.id}: {after.state}")
 
 
 @app.command()
-def revise(job: str, note: str = typer.Option(..., "--note")) -> None:
-    """Send a revision note to the scene_reviser; returns to CHECK."""
-    _not_implemented("M4")
+def revise(
+    job: str,
+    note: str = typer.Option(..., "--note"),
+    no_run: Annotated[
+        bool, typer.Option("--no-run", help="Only queue the revision; continue with lw run")
+    ] = False,
+    as_json: JSON_OPT = False,
+) -> None:
+    """Send a revision note to the scene_reviser; returns to CHECK and runs until approval."""
+    from loopwright.pipeline import review as gate
+    from loopwright.pipeline.context import RunContext
+    from loopwright.pipeline.runner import exit_code, run_job
+
+    db = _db()
+    j = _resolve_job(db, job)
+    ctx = RunContext(job_id=j.id, db=db)
+    try:
+        after = gate.revise_job(ctx, note)
+    except LoopwrightError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(exc.exit_code) from None
+    if no_run:
+        _emit(after.to_dict(), as_json, f"{after.id}: {after.state} (revision queued)")
+        return
+    result = run_job(j.id, until="approval", ctx=ctx)
+    text = f"{j.id}: {result['state']}"
+    if result.get("error"):
+        text += f"\n  {result['error']}"
+    _emit(result, as_json, text)
+    raise typer.Exit(exit_code(result))
 
 
 @app.command()

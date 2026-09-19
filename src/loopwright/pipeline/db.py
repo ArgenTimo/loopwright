@@ -271,7 +271,7 @@ class Database:
             r = c.execute("SELECT flags FROM jobs WHERE id = ?", (job_id,)).fetchone()
             if r is None:
                 raise KeyError(job_id)
-            cur = json.loads(r["flags"] or "{}")
+            cur: dict[str, Any] = json.loads(r["flags"] or "{}")
             for k, v in flags.items():
                 if v is None:
                     cur.pop(k, None)

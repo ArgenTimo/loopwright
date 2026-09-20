@@ -5,8 +5,9 @@ import { $, clear, el, fmtDate, show } from "./dom.js";
 import { stateKind } from "./states.js";
 
 function thumb(job) {
-  const rel = job.has_preview ? "preview/key_0.png" : job.has_final ? "render/thumbnail.jpg" : null;
-  if (!rel) return el("div", { class: "job-thumb placeholder", "aria-hidden": "true" });
+  // The list row does not say which stills exist, so ask for the first keyframe optimistically
+  // (it is there from CHECK onwards) and swap in the placeholder if it 404s.
+  const rel = job.has_final ? "render/thumbnail.jpg" : "preview/key_0.png";
   const img = el("img", {
     class: "job-thumb",
     src: fileUrl(job.id, rel),
@@ -46,8 +47,7 @@ function item(job, selectedId, onSelect) {
           { class: "job-sub" },
           el("span", { class: "state-chip", dataset: { kind: stateKind(job.state) }, text: job.state }),
           job.queued ? el("span", { class: "badge badge-queued", text: "queued" }) : null,
-          el("span", { text: job.purpose || "auto" }),
-          el("span", { text: fmtDate(job.created_at) }),
+          el("span", { text: `${job.purpose || "auto"} · ${fmtDate(job.created_at)}` }),
         ),
       ),
     ),

@@ -26,7 +26,7 @@
 
   /* metrics */
   --topbar-h: 38px;
-  --w-left: 264px;
+  --w-left: 282px;
   --w-right: 340px;
   --radius: 6px;
   --gap: 10px;
@@ -37,6 +37,10 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+
+/* The UI toggles visibility with the `hidden` property; author `display` rules would otherwise
+   win over the UA sheet and show every banner, popover and optional button at once. */
+[hidden] { display: none !important; }
 
 html, body {
   height: 100%;
@@ -157,8 +161,11 @@ body.has-job .job-title { color: var(--fg); }
   transition: width var(--ease);
 }
 
-#drawer-left { border-right: 1px solid var(--border); }
-#drawer-right { border-left: 1px solid var(--border); }
+/* Explicit columns: below 900px a drawer becomes an overlay (position: fixed) and leaves the
+   grid flow — without these the remaining children would auto-place one column to the left. */
+#drawer-left { grid-column: 1; border-right: 1px solid var(--border); }
+#stage { grid-column: 2; }
+#drawer-right { grid-column: 3; border-left: 1px solid var(--border); }
 body.left-collapsed #drawer-left,
 body:not(.right-open) #drawer-right { border-width: 0; }
 
@@ -484,6 +491,7 @@ body:not(.right-open) #drawer-right { border-width: 0; }
   flex: 1 1 auto;
   min-width: 0;
   resize: none;
+  min-height: 36px;
   max-height: 148px;
   padding: 8px 10px;
   border-radius: var(--radius);
@@ -685,7 +693,7 @@ body.booting #app, body.booting #composer { opacity: 0; }
     top: var(--topbar-h);
     bottom: 0;
     left: 0;
-    width: 264px;
+    width: 282px;
     z-index: 50;
     border-right: 1px solid var(--border);
     box-shadow: var(--shadow);
@@ -702,6 +710,8 @@ body.booting #app, body.booting #composer { opacity: 0; }
     box-shadow: var(--shadow);
   }
   .composer-inner { flex-wrap: wrap; }
+  /* The overlay drawer runs to the bottom of the window; keep the prompt clear of it. */
+  body:not(.left-collapsed) .composer-inner { padding-left: 294px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

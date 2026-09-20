@@ -38,10 +38,17 @@ export class Viewport {
     this.currentSrc = null;
     this.bust = 0;
 
+    this.videoFailed = false;
+
     this.muteBtn.addEventListener("click", () => this.toggleMute());
     this.img.addEventListener("error", () => {
       // A keyframe can be replaced mid-write; fall back to the hint rather than a broken icon.
       if (this.root.dataset.mode === "frame") this._showEmpty();
+    });
+    this.video.addEventListener("error", () => {
+      // Half-written or unplayable preview.mp4: show the keyframes rather than a black box.
+      this.videoFailed = true;
+      this._render();
     });
   }
 
@@ -52,7 +59,10 @@ export class Viewport {
     const changed = job?.id !== this.jobId;
     this.jobId = job?.id ?? null;
     this.artifacts = Array.isArray(artifacts) ? [...artifacts] : [];
-    if (changed) this.bust += 1;
+    if (changed) {
+      this.bust += 1;
+      this.videoFailed = false;
+    }
     if (!this.jobId) {
       this.artifacts = [];
       this._showEmpty();
@@ -70,6 +80,7 @@ export class Viewport {
     if (!this.artifacts.includes(path)) this.artifacts.push(path);
     // Same path, new bytes (keyframes are rewritten every critique round).
     this.bust += 1;
+    if (path === PREVIEW_VIDEO) this.videoFailed = false; // a fresh mux deserves a fresh try
     const before = this.currentSrc;
     this._render();
     return this.currentSrc !== before;
@@ -77,7 +88,7 @@ export class Viewport {
 
   _render() {
     if (!this.jobId) return this._showEmpty();
-    if (this.artifacts.includes(PREVIEW_VIDEO)) return this._showVideo();
+    if (this.artifacts.includes(PREVIEW_VIDEO) && !this.videoFailed) return this._showVideo();
     const still = bestStill(this.artifacts);
     if (still) return this._showFrame(still);
     return this._showEmpty();

@@ -229,7 +229,17 @@ def review_summary(
         "palette": (spec.get("palette") or {}).get("ramps", {}),
         "visual_checks": None
         if check is None
-        else {"passed": check.get("passed"), "summary": check.get("summary")},
+        else {
+            "passed": check.get("passed"),
+            "summary": check.get("summary"),
+            "checks": [
+                {
+                    k: c.get(k)
+                    for k in ("id", "name", "passed", "warning", "value", "threshold", "fix_hint")
+                }
+                for c in check.get("checks", [])
+            ],
+        },
         "critique": None
         if critique is None
         else {
@@ -247,12 +257,16 @@ def review_summary(
             "passed": audio_qc.get("passed"),
             "summary": audio_qc.get("summary"),
             "checks": [
-                {k: c.get(k) for k in ("id", "name", "passed", "warning", "value", "threshold")}
+                {
+                    k: c.get(k)
+                    for k in ("id", "name", "passed", "warning", "value", "threshold", "fix_hint")
+                }
                 for c in audio_qc.get("checks", [])
             ],
         },
         "pending_assets": pending_assets(job_dir, paths),
         "metadata": spec.get("publish"),
+        "layers_plan": spec.get("layers_plan"),
         "preview": str(preview) if preview.is_file() else None,
         "contact_sheet": str(contact) if contact.is_file() else None,
         "suggested_publish_at": job.publish_at or next_publish_slot(db, cfg),

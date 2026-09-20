@@ -190,9 +190,15 @@ function attachStream(id) {
   state.stream = new JobStream(id, {
     onEvent: onSseEvent,
     onStatus: (status) => {
-      if (!state.serverDown || status === "live") setConn(status);
+      setConn(status);
+      // A stream that will not open is not the same as a dead server (that is what a failed
+      // fetch tells us). If the job is not running anything, there is nothing to stream:
+      // stop retrying instead of blinking "reconnecting" forever.
+      if (status === "down" && state.job && !isWorking(state.job.state)) {
+        state.stream?.close();
+        setConn("idle");
+      }
       if (status === "live") setServerDown(false);
-      if (status === "down") setServerDown(true);
     },
   });
 }
@@ -211,8 +217,7 @@ function onSseEvent(kind, data) {
         };
         paintStateChip();
         vp.setWorking(isWorking(to) && !state.job.queued, stageLabel(state.job));
-        show($("quota-banner"), to === "WAITING_QUOTA");
-        if (to !== "WAITING_QUOTA") $("quota-text").textContent = "";
+        paintQuotaBanner();
       }
       scheduleDetail();
       refreshJobs();
@@ -276,6 +281,20 @@ function paintStateChip() {
   show($("queued-chip"), Boolean(job?.queued));
 }
 
+/** §21.2: WAITING_QUOTA is a clear banner with the retry time — also when the job was already
+ *  waiting when it got selected (no `quota` event arrives in that case, only the row). */
+function paintQuotaBanner() {
+  const job = state.job;
+  const waiting = job?.state === "WAITING_QUOTA";
+  if (waiting) {
+    const at = (job.flags || {}).quota?.retry_at;
+    $("quota-text").textContent = at
+      ? `Claude quota exhausted — the job resumes automatically at ${fmtTime(at)}.`
+      : "Claude quota exhausted — waiting for the reset.";
+  }
+  show($("quota-banner"), waiting);
+}
+
 function updateControls() {
   const job = state.job;
   const prompt = $("prompt").value.trim();
@@ -286,6 +305,7 @@ function updateControls() {
   const upload = $("btn-upload");
 
   paintStateChip();
+  paintQuotaBanner();
 
   const working = Boolean(job) && isWorking(job.state) && !job.queued;
   const queued = Boolean(job?.queued);

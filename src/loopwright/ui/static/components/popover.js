@@ -36,10 +36,13 @@ export class Popover {
     this.panel.hidden = false;
     this.anchor.setAttribute("aria-expanded", "true");
     open.add(this);
-    const first = this.panel.querySelector(
-      'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
-    );
-    if (first) first.focus();
+    // Land on the current choice when there is one, otherwise the first control.
+    const target =
+      this.panel.querySelector('[aria-checked="true"]') ||
+      this.panel.querySelector(
+        'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+      );
+    if (target) target.focus();
   }
 
   close() {

@@ -61,6 +61,9 @@ export class JobStream {
 
     const handle = (kind) => (ev) => {
       if (this.closed) return;
+      // `error` is both a pipeline event name (§21.3) and EventSource's own connection-failure
+      // event. Only the former is a MessageEvent; the latter is handled by `onerror` below.
+      if (!(ev instanceof MessageEvent)) return;
       // The first successful message also proves the connection is live.
       this.attempt = 0;
       this._setStatus("live");

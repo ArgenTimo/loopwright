@@ -305,3 +305,22 @@ def test_cli_stop(pipe, fast_heavy, cli_runner):
     run_job(job_id, ctx=pipe.ctx(job_id))
     out = cli_runner.invoke(app, ["stop", job_id])  # waiting for a human: nothing to stop
     assert out.exit_code == 2 and "nothing to stop" in out.output
+
+
+def test_review_summary_carries_full_check_tables_and_the_layers_plan(pipe, fast_heavy) -> None:
+    """§21.2: the Details drawer renders check.json and audio_qc.json as pass/fail TABLES, so the
+    summary must expose every row, not just the headline."""
+    from loopwright.pipeline.review import review_summary
+    from loopwright.pipeline.runner import run_job
+
+    job_id = pipe.new_job()
+    run_job(job_id, until="approval")
+    s = review_summary(pipe.db, job_id)
+
+    for key in ("visual_checks", "audio_qc"):
+        table = s[key]
+        assert table is not None, key
+        assert table["checks"], f"{key} has no rows"
+        row = table["checks"][0]
+        assert set(row) == {"id", "name", "passed", "warning", "value", "threshold", "fix_hint"}
+    assert s["layers_plan"] and all("effect" in lp for lp in s["layers_plan"])

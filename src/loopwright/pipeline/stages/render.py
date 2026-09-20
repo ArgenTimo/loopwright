@@ -32,7 +32,6 @@ from loopwright.engine.source import SceneSource
 from loopwright.pipeline.audio_render import render_job_audio
 from loopwright.pipeline.context import RunContext
 from loopwright.pipeline.jobs import read_json, write_json_atomic
-from loopwright.pipeline.stages import package
 from loopwright.pipeline.stages.common import (
     Outcome,
     StageError,
@@ -148,6 +147,9 @@ def _spec_digest(job_dir: Path) -> str:
 
 # ------------------------------------------------------------------------------ the stage
 def run(ctx: RunContext) -> Outcome:
+    # imported here, not at module level: package.py resolves render_hours from this module
+    from loopwright.pipeline.stages import package
+
     spec = load_spec(ctx)
     hours = render_hours(ctx, spec)
     duration_s = render_seconds(ctx, spec)
@@ -216,6 +218,7 @@ def _render_loop(
     }
     if _sidecar_ok(sidecar, expect, out):
         ctx.progress(NAME, spec.n, spec.n, label="frames (cached)")
+        _Phase(ctx, "frames")(spec.n, spec.n)  # the UI still sees the phase complete
         return out
     phase = _Phase(ctx, "frames")
     phase(0, spec.n)
@@ -247,6 +250,7 @@ def _render_audio(
     }
     if _sidecar_ok(sidecar, expect, out):
         ctx.progress(NAME, 1, 1, label="audio (cached)")
+        _Phase(ctx, "audio")(1, 1)  # the UI still sees the phase complete
         _assert_audio_qc(ctx)
         return out
     phase = _Phase(ctx, "audio")
@@ -433,6 +437,13 @@ def cleanup(ctx: RunContext) -> None:
 
 
 # ------------------------------------------------------------------------------ transitions
+def _resumes_into(job: Any, stage: JobState) -> bool:
+    """True when the runner would re-enter ``stage`` for this CANCELLED/FAILED/WAITING_QUOTA job."""
+    from loopwright.pipeline.runner import resume_stage
+
+    return resume_stage(job) is stage
+
+
 def start_render(db: Any, job_id: str, hours: int | None = None) -> Any:
     """Move a PACKAGED job back to RENDERING (a re-render), optionally with new ``hours``.
 
@@ -448,8 +459,8 @@ def start_render(db: Any, job_id: str, hours: int | None = None) -> Any:
         if int(hours) not in ALLOWED_HOURS:
             raise ValidationFailure(f"--hours must be one of {ALLOWED_HOURS}, got {hours}")
         db.set_flags(job.id, render_hours=int(hours))
-    if job.state is JobState.RENDERING:
-        return db.get_job(job.id)
+    if job.state is JobState.RENDERING or _resumes_into(job, JobState.RENDERING):
+        return db.get_job(job.id)  # the runner re-enters the stage itself
     if job.state is not JobState.PACKAGED:
         raise ValidationFailure(
             f"job {job.id} is {job.state}; `lw render` needs RENDERING or PACKAGED"

@@ -29,7 +29,7 @@ QUALITY_STEPS: tuple[int, ...] = (90, 85, 80, 75, 70)
 def thumbnail_frame(spec: SceneSpec) -> int:
     """Frame index for ``publish.thumbnail_phase`` (φ=0 when no publish plan exists yet)."""
     phase = spec.publish.thumbnail_phase if spec.publish is not None else 0.0
-    return int(round(float(phase) * spec.n)) % spec.n
+    return round(float(phase) * spec.n) % spec.n
 
 
 def encode_jpeg(image: Image.Image, max_bytes: int = MAX_BYTES) -> tuple[bytes, int]:
@@ -38,7 +38,10 @@ def encode_jpeg(image: Image.Image, max_bytes: int = MAX_BYTES) -> tuple[bytes, 
     quality = QUALITY_STEPS[0]
     for quality in QUALITY_STEPS:
         buf = io.BytesIO()
-        image.save(buf, format="JPEG", quality=quality, subsampling=0, optimize=True)
+        # No `optimize=True`: Pillow's optimizing encoder needs a buffer larger than MAXBLOCK for
+        # an incompressible 1920×1080 frame and raises "broken data stream" instead. The few
+        # percent it would save are not worth a failure mode that depends on the image content.
+        image.save(buf, format="JPEG", quality=quality, subsampling=0)
         data = buf.getvalue()
         if len(data) <= max_bytes:
             return data, quality

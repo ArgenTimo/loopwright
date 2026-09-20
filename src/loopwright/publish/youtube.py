@@ -21,6 +21,7 @@ Design notes:
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
@@ -153,6 +154,16 @@ class HttpxHttp:
         return r.status_code, {k.lower(): v for k, v in r.headers.items()}, r.content
 
 
+def default_http() -> HttpLike:
+    """The transport a client uses when none is injected (one seam for tests and the UI)."""
+    return HttpxHttp()
+
+
+def _make_http() -> HttpLike:
+    """Indirection so that patching ``default_http`` is honoured by dataclass defaults."""
+    return default_http()
+
+
 def _shape(url: str) -> str:
     """Endpoint shape for logs: no query string, never a session token."""
     return url.split("?", 1)[0]
@@ -205,16 +216,14 @@ class Credentials:
     def save(self, path: Path | None = None) -> Path:
         out = Path(path) if path is not None else token_path()
         out.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            os.chmod(out.parent, 0o700)
-        except OSError:  # pragma: no cover - not fatal
-            pass
+        with contextlib.suppress(OSError):  # pragma: no cover - a shared config dir is not fatal
+            out.parent.chmod(0o700)
         tmp = out.with_name(out.name + ".part")
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w") as fh:
             json.dump(self.to_dict(), fh, indent=2)
         tmp.replace(out)
-        os.chmod(out, 0o600)
+        out.chmod(0o600)
         return out
 
 
@@ -389,7 +398,8 @@ class YouTubeClient:
     """Thin YouTube Data API client: resumable ``videos.insert`` and ``thumbnails.set``."""
 
     credentials: Credentials
-    http: HttpLike = field(default_factory=HttpxHttp)
+    #: ``_make_http`` keeps the lookup late, so tests (and the UI) can swap the transport
+    http: HttpLike = field(default_factory=_make_http)
     retries: int = 5
     sleep: Callable[[float], None] = time.sleep
     clock: Callable[[], float] = time.time
@@ -571,7 +581,12 @@ class YouTubeClient:
         size = media_path.stat().st_size
         if size <= 0:
             raise ValueError(f"{media_path} is empty")
-        chunk_bytes = max(256 * 1024, int(chunk_bytes))
+        chunk_bytes = max(1, int(chunk_bytes))
+        if size > chunk_bytes and chunk_bytes % (256 * 1024):
+            log.warning(
+                "chunk size %d is not a multiple of 256 KiB; the API may reject intermediate chunks",
+                chunk_bytes,
+            )
         state = resume_state if resume_state is not None else {}
         uploaded = 0
 
@@ -585,6 +600,10 @@ class YouTubeClient:
         else:
             session = self._initiate(payload, size, mime)
             state.update(session_uri=session, size=size, uploaded=0)
+            # Tell the caller about the session before the first byte goes out, so a crash
+            # mid-chunk can still resume instead of paying 1600 units again.
+            if progress is not None:
+                progress(0, size)
         state["uploaded"] = uploaded
 
         with media_path.open("rb") as fh:
@@ -594,12 +613,12 @@ class YouTubeClient:
                 fh.seek(uploaded)
                 chunk = fh.read(min(chunk_bytes, size - uploaded))
                 end = uploaded + len(chunk) - 1
-                done, resource = self._put_chunk(session, chunk, uploaded, end, size, cancel)
-                if resource is not None:
+                done, finished = self._put_chunk(session, chunk, uploaded, end, size, cancel)
+                if finished is not None:
                     state["uploaded"] = size
                     if progress is not None:
                         progress(size, size)
-                    return resource
+                    return finished
                 uploaded = done
                 state["uploaded"] = uploaded
                 if progress is not None:
@@ -709,6 +728,7 @@ __all__ = [
     "YouTubeClient",
     "authorize",
     "client_secret_path",
+    "default_http",
     "have_credentials",
     "load_credentials",
     "quota_day",

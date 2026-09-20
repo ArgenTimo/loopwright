@@ -81,6 +81,27 @@ def duration_regex(hours: int) -> re.Pattern[str]:
     return re.compile(rf"(?<!\d){int(hours)}\s*-?\s*(?:h|hr|hrs|hour|hours)(?!\w)", re.IGNORECASE)
 
 
+#: Any duration phrase, whatever the number ("8 Hours", "10-hour", "3H").
+ANY_DURATION = re.compile(r"(?<!\d)(\d{1,2})\s*-?\s*(?:h|hr|hrs|hour|hours)(?!\w)", re.IGNORECASE)
+
+
+def retitle_for_hours(title: str, rendered_hours: int) -> str:
+    """Rewrite the duration in ``title`` to the hours actually rendered (D-039).
+
+    ``duration_hours`` in the spec is what the concept was planned for; the Save-video button and
+    ``lw render --hours`` may render something else (1 h for a look at the real file, say). The
+    title then states a duration the file does not have, which is the one thing M2 can reconcile
+    mechanically. Pluralisation follows the rendered number. Titles with no duration phrase are
+    returned unchanged, so M2 still fails on them.
+    """
+    word = "Hour" if int(rendered_hours) == 1 else "Hours"
+
+    def sub(m: re.Match[str]) -> str:
+        return f"{int(rendered_hours)} {word}"
+
+    return ANY_DURATION.sub(sub, title, count=1)
+
+
 def banned_terms(cfg: Config | None = None) -> list[str]:
     extra = list(cfg.lint.banned_terms) if cfg is not None else []
     return [*BANNED_CLAIMS, *(t.strip() for t in extra if t.strip())]

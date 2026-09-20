@@ -14,6 +14,7 @@ from loopwright.publish.metadata import (
     MAX_DESCRIPTION,
     build_payload,
     lint_metadata,
+    retitle_for_hours,
 )
 from loopwright.schema.spec import PublishPlan, SceneSpec
 
@@ -266,3 +267,55 @@ def test_the_documented_title_pattern_passes_m2(cfg: Config, title: str, purpose
     spec = spec_for(purpose, {**prompt_example(), "title": title})
     rep = lint_metadata(spec, cfg, rendered_hours=8)
     assert ids(rep)["M2"].passed and ids(rep)["M1"].passed
+
+
+class TestRetitleForHours:
+    """A render may be shorter than the concept's planned duration (Save video → 1 h). The title
+    then states hours the file does not have — the one M2 mismatch we can fix mechanically."""
+
+    @pytest.mark.parametrize(
+        ("title", "hours", "expected"),
+        [
+            (
+                "Ring Plane Observatory · 8 Hours Deep Focus Ambience",
+                1,
+                "Ring Plane Observatory · 1 Hour Deep Focus Ambience",
+            ),
+            (
+                "Rain on Glass · 10 Hours Sleep Ambience",
+                3,
+                "Rain on Glass · 3 Hours Sleep Ambience",
+            ),
+            (
+                "Quiet Harbour · 3-hour Relaxing Ambience",
+                8,
+                "Quiet Harbour · 8 Hours Relaxing Ambience",
+            ),
+            ("Deep Sea · 8H Study Ambience", 1, "Deep Sea · 1 Hour Study Ambience"),
+            ("Ring Plane Observatory · 8 Hours Focus", 8, "Ring Plane Observatory · 8 Hours Focus"),
+        ],
+    )
+    def test_the_duration_phrase_follows_the_render(self, title, hours, expected) -> None:
+        assert retitle_for_hours(title, hours) == expected
+
+    def test_a_title_without_a_duration_is_left_alone_so_m2_still_fails(self) -> None:
+        assert retitle_for_hours("Ring Plane Observatory Focus Ambience", 1) == (
+            "Ring Plane Observatory Focus Ambience"
+        )
+
+    def test_only_the_first_duration_is_rewritten(self) -> None:
+        assert retitle_for_hours("8 Hours of calm · 8 Hours Sleep", 3) == (
+            "3 Hours of calm · 8 Hours Sleep"
+        )
+
+    def test_the_result_passes_the_lint_that_the_original_failed(self, cfg: Config) -> None:
+        spec = spec_with(title="Ring Plane Observatory · 8 Hours Deep Focus Ambience (Pixel Art)")
+        assert not lint_metadata(spec, cfg, rendered_hours=1).passed
+        fixed = spec.model_copy(
+            update={
+                "publish": spec.publish.model_copy(
+                    update={"title": retitle_for_hours(spec.publish.title, 1)}
+                )
+            }
+        )
+        assert lint_metadata(fixed, cfg, rendered_hours=1).passed

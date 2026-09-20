@@ -19,7 +19,7 @@ from loopwright.pipeline.context import RunContext
 from loopwright.pipeline.jobs import read_json, write_json_atomic
 from loopwright.pipeline.stages.common import Outcome, StageError, load_spec, rel
 from loopwright.pipeline.states import JobState
-from loopwright.publish.metadata import build_payload, lint_metadata
+from loopwright.publish.metadata import build_payload, lint_metadata, retitle_for_hours
 from loopwright.publish.thumbnail import make_thumbnail
 
 NAME = JobState.PACKAGED
@@ -32,6 +32,16 @@ def run(ctx: RunContext) -> Outcome:
     if spec.publish is None:
         raise StageError("spec.publish is missing; the METADATA stage has not run for this job")
     hours = render_hours(ctx, spec)
+
+    # 0. the title states the planned duration; this render may be a different length, which is
+    #    the one mismatch we can fix mechanically rather than fail on (D-039).
+    retitled = retitle_for_hours(spec.publish.title, hours)
+    if retitled != spec.publish.title:
+        spec = spec.model_copy(
+            update={"publish": spec.publish.model_copy(update={"title": retitled})}
+        )
+        write_json_atomic(ctx.job_dir / "spec.json", spec.model_dump(mode="json"))
+        ctx.emit("progress", stage=str(JobState.RENDERING), label=f"title set to {hours} h")
 
     # 1. lint first: a bad title costs nothing to detect and the human fixes it before we
     #    spend a frame render on the thumbnail.

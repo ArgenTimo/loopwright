@@ -59,3 +59,17 @@ def update_golden(request: pytest.FixtureRequest) -> bool:
 
 def pytest_configure(config: pytest.Config) -> None:
     os.environ.setdefault("OMP_NUM_THREADS", "1")
+
+
+@pytest.fixture(autouse=True)
+def _never_touch_real_credentials(tmp_path_factory, monkeypatch):
+    """No test may read or write the human's real credential files.
+
+    A test once wrote a fake YouTube token into ``~/.config/loopwright/``, which made `lw upload`
+    and the UI's Upload button believe real credentials existed. Every test now sees credential
+    paths inside its own tmp directory unless it sets them itself.
+    """
+    home = tmp_path_factory.mktemp("credhome")
+    monkeypatch.setenv("LW_YOUTUBE_TOKEN", str(home / "youtube_token.json"))
+    monkeypatch.setenv("LW_YOUTUBE_CLIENT_SECRET", str(home / "client_secret.json"))
+    monkeypatch.delenv("FREESOUND_API_KEY", raising=False)

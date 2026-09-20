@@ -45,6 +45,7 @@ from loopwright.pipeline.states import (
     WORKING,
     JobState,
 )
+from loopwright.registry.store import Status as RegistryStatus
 
 log = get_logger(__name__)
 
@@ -370,7 +371,7 @@ def _commit(ctx: RunContext, stage: JobState, outcome: Any) -> None:
         _mark_registry(ctx.db, ctx.job_id, "rejected")
 
 
-def _mark_registry(db: Database, job_id: str, status: str) -> None:
+def _mark_registry(db: Database, job_id: str, status: RegistryStatus) -> None:
     """Keep the dedup registry in step with the job's fate (§13). Never fails the pipeline."""
     try:
         from loopwright.registry import mark_job

@@ -1,0 +1,47 @@
+{
+  "kind": "youtube#video",
+  "etag": "SCRUBBED_ETAG",
+  "id": "SCRUBBED_VIDEO_ID",
+  "snippet": {
+    "publishedAt": "2026-01-01T00:00:00Z",
+    "channelId": "SCRUBBED_CHANNEL_ID",
+    "title": "SCRUBBED_TITLE",
+    "description": "SCRUBBED_DESCRIPTION",
+    "thumbnails": {
+      "default": {
+        "url": "https://i.ytimg.com/vi/SCRUBBED_VIDEO_ID/default.jpg",
+        "width": 120,
+        "height": 90
+      },
+      "medium": {
+        "url": "https://i.ytimg.com/vi/SCRUBBED_VIDEO_ID/mqdefault.jpg",
+        "width": 320,
+        "height": 180
+      },
+      "high": {
+        "url": "https://i.ytimg.com/vi/SCRUBBED_VIDEO_ID/hqdefault.jpg",
+        "width": 480,
+        "height": 360
+      }
+    },
+    "channelTitle": "SCRUBBED_CHANNEL_TITLE",
+    "tags": [],
+    "categoryId": "10",
+    "liveBroadcastContent": "none",
+    "defaultLanguage": "en",
+    "localized": {
+      "title": "SCRUBBED_TITLE",
+      "description": "SCRUBBED_DESCRIPTION"
+    }
+  },
+  "status": {
+    "uploadStatus": "uploaded",
+    "privacyStatus": "private",
+    "publishAt": "2026-01-01T14:00:00Z",
+    "license": "youtube",
+    "embeddable": true,
+    "publicStatsViewable": true,
+    "selfDeclaredMadeForKids": false,
+    "containsSyntheticMedia": false
+  }
+}

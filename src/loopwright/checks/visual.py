@@ -294,7 +294,7 @@ class _Runner:
             closure = contracts.check_closure(it, sc, dither)
             perf = contracts.check_perf(it, sc, frames=PERF_FRAMES)
             perf_ok = float(perf.value or 0.0) <= budget
-            res = {
+            res: dict[str, Any] = {
                 "kind": "post" if isinstance(it, PostEffect) else "layer",
                 "instance": it.name,
                 "shape": {"passed": shape.passed, **(shape.details or {})},
@@ -399,7 +399,11 @@ class _Runner:
         value = float(np.mean(diffs))
         purpose = self.spec.purpose
         lo, hi = self.cfg.checks.motion_band.get(purpose, (0.0, 0.0))
-        det = {"purpose": purpose, "pairs": len(diffs), "max_pair_diff": float(np.max(diffs))}
+        det: dict[str, Any] = {
+            "purpose": purpose,
+            "pairs": len(diffs),
+            "max_pair_diff": float(np.max(diffs)),
+        }
         if lo == 0.0 and hi == 0.0:
             return _Res(True, value=value, threshold="uncalibrated", details=det, warning=True)
         det["band"] = [lo, hi]

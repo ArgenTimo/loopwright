@@ -1,0 +1,85 @@
+{
+  "quota_exceeded": {
+    "error": {
+      "code": 403,
+      "message": "The request cannot be completed because you have exceeded your quota.",
+      "errors": [
+        {
+          "message": "The request cannot be completed because you have exceeded your quota.",
+          "domain": "youtube.quota",
+          "reason": "quotaExceeded"
+        }
+      ]
+    }
+  },
+  "forbidden": {
+    "error": {
+      "code": 403,
+      "message": "The request is not properly authorized to upload a video.",
+      "errors": [
+        {
+          "message": "The request is not properly authorized to upload a video.",
+          "domain": "youtube.video",
+          "reason": "forbidden"
+        }
+      ]
+    }
+  },
+  "rate_limited": {
+    "error": {
+      "code": 429,
+      "message": "Too many requests. Please retry after some time.",
+      "errors": [
+        {
+          "message": "Too many requests. Please retry after some time.",
+          "domain": "usageLimits",
+          "reason": "rateLimitExceeded"
+        }
+      ],
+      "status": "RESOURCE_EXHAUSTED"
+    }
+  },
+  "backend_error": {
+    "error": {
+      "code": 503,
+      "message": "The service is currently unavailable.",
+      "errors": [
+        {
+          "message": "The service is currently unavailable.",
+          "domain": "global",
+          "reason": "backendError"
+        }
+      ],
+      "status": "UNAVAILABLE"
+    }
+  },
+  "unauthorized": {
+    "error": {
+      "code": 401,
+      "message": "Request had invalid authentication credentials.",
+      "errors": [
+        {
+          "message": "Invalid Credentials",
+          "domain": "global",
+          "reason": "authError",
+          "location": "Authorization",
+          "locationType": "header"
+        }
+      ],
+      "status": "UNAUTHENTICATED"
+    }
+  },
+  "session_gone": {
+    "error": {
+      "code": 404,
+      "message": "Not Found",
+      "errors": [
+        {
+          "message": "Not Found",
+          "domain": "global",
+          "reason": "notFound"
+        }
+      ]
+    }
+  }
+}

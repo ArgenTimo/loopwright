@@ -150,12 +150,73 @@ def _fast_render_audio(
     return {"path": str(out), "duration_s": duration_s}
 
 
+def _fast_render_audio_final(
+    job_dir: Path, cfg: Config, duration_s: float, out_path: Path | None = None, **kw: Any
+) -> dict[str, Any]:
+    """Stand-in for the RENDERING stage's audio: also writes the full-file QC report it checks."""
+    out = _fast_render_audio(job_dir, cfg, duration_s, out_path, **kw)
+    if kw.get("qc", True):
+        _fast_audio_checks(job_dir, cfg, seconds=duration_s, final=kw.get("final", True))
+    return out
+
+
+def _fast_loop_clip(src: Any, out_path: Path, **kw: Any) -> Path:
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_bytes(b"fake loop mp4")
+    progress = kw.get("progress")
+    if progress is not None:
+        n = src.spec().n
+        progress(n, n)
+    return out_path
+
+
+def _fast_concat_mux(
+    loop_mp4: Path, audio_path: Path | None, duration_s: float, out_path: Path, **kw: Any
+) -> Path:
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_bytes(b"fake final mp4" * 1000)
+    progress = kw.get("progress")
+    if progress is not None:
+        progress(1.0)
+    return out_path
+
+
+def _fast_render_qc(
+    final_mp4: Path, duration_s: float, *, job_id: str | None = None
+) -> CheckReport:
+    """R1–R7 cannot be measured on a stand-in file; report them as passed but flagged."""
+    from loopwright.pipeline.stages.render import CHECK_NAMES
+
+    items = [
+        CheckItem(id=cid, name=name, passed=True, warning=True, value="stand-in", threshold="-")
+        for cid, name in CHECK_NAMES.items()
+    ]
+    return CheckReport.build("visual", items, job_id=job_id)
+
+
+def _fast_thumbnail(job_dir: Path, spec: Any = None, out: Path | None = None, **kw: Any) -> Path:
+    path = Path(out) if out is not None else Path(job_dir) / "render" / "thumbnail.jpg"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"\xff\xd8\xff\xe0 fake jpeg")
+    return path
+
+
 @pytest.fixture
 def fast_heavy(monkeypatch: pytest.MonkeyPatch) -> None:
-    from loopwright.pipeline.stages import audio, check
+    from loopwright.pipeline.stages import audio, check, package, render
 
     monkeypatch.setattr(check, "run_visual_checks", _fast_visual)
     monkeypatch.setattr(check, "make_previews", _fast_previews)
     monkeypatch.setattr(audio, "run_audio_checks", _fast_audio_checks)
     monkeypatch.setattr(audio, "render_job_audio", _fast_render_audio)
     monkeypatch.setattr(audio, "make_previews", _fast_previews)
+    # M6: without these a fast-tier test that reaches RENDERING would really encode a 4K loop
+    # and really render hours of audio. The metadata lint stays real — it is cheap and it is the
+    # contract the fake metadata_writer has to satisfy.
+    monkeypatch.setattr(render, "encode_loop_clip", _fast_loop_clip)
+    monkeypatch.setattr(render, "render_job_audio", _fast_render_audio_final)
+    monkeypatch.setattr(render, "concat_mux", _fast_concat_mux)
+    monkeypatch.setattr(render, "render_qc", _fast_render_qc)
+    monkeypatch.setattr(package, "make_thumbnail", _fast_thumbnail)

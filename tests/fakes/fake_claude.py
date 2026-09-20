@@ -371,6 +371,9 @@ def _publish_plan() -> dict[str, object]:
             "Console lights blink softly through the station night.\n\n"
             "What you'll hear: life support hum, distant relay clicks, soft air handlers.\n"
             "Good for studying, coding and reading.\n\n"
+            # the metadata lint (M5) requires cfg.publish.production_note verbatim
+            "Scene procedurally generated with code; soundscape built from procedural synthesis "
+            "and CC0 field recordings.\n\n"
             "#pixelart #ambience #focus"
         ),
         "tags": ["pixel art", "ambience", "space station", "deep focus", "8 hours", "study"],

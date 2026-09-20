@@ -19,6 +19,7 @@ from loopwright.pipeline.db import Database, JobRow
 from loopwright.pipeline.jobs import read_json
 from loopwright.pipeline.runner import parse_iso, runner_alive
 from loopwright.pipeline.states import JobState
+from loopwright.registry.store import Status as RegistryStatus
 
 REVISABLE = frozenset({JobState.AWAITING_APPROVAL, JobState.PACKAGED, JobState.FAILED})
 REJECTABLE = frozenset(
@@ -117,7 +118,7 @@ def pending_assets(job_dir: Path, paths: Paths | None = None) -> list[dict[str, 
     return out
 
 
-def _mark_registry(db: Database, job_id: str, status: str) -> None:
+def _mark_registry(db: Database, job_id: str, status: RegistryStatus) -> None:
     """Mirror the human decision into the dedup registry (§13); never fails the gate."""
     from loopwright.registry import mark_job
 

@@ -18,10 +18,16 @@ DoD: One real private scheduled upload succeeds; `publish/upload.json` recorded 
 - [x] slice: YouTube upload — `publish/youtube.py` (OAuth token 0600, resumable insert, backoff, 429/403 classes, quota reserved before the call), UPLOADING stage → SCHEDULED + registry `scheduled` + `jobs.video_id`; lost-response recovery (D-037)
 - [x] CLI `lw render <job> [--hours] [--json]`, `lw upload <job> [--publish-at] [--json]`; docs §11.2/§14/§15 synced
 - [ ] DoD: one real upload — needs an OAuth client secret from the human (nothing on this machine)
-Gate: ruff ok · format ok · `uv run mypy` ok (29 files) · mypy publish+pipeline: 0 new errors (2 pre-existing `mark_job` Literal errors in runner.py/review.py) · tests/publish 95 passed (13 slow incl. a real 4K render), tests/pipeline unchanged
+Gate: ruff ok · format ok · `uv run mypy` ok (29 files) · mypy publish+pipeline: 0 new errors (2 pre-existing `mark_job` Literal errors in runner.py/review.py) · `pytest tests/publish tests/pipeline -m "not slow"` 207 passed, 1 skipped (external), 67 s · `-m slow` 25 passed, 254 s
 Evidence (real ffmpeg/ffprobe, `pytest tests/publish/test_render_stage.py -s`):
-  `M6 render: 3840x2160 h264/yuv420p bt709/bt709/bt709 60.00s audio=aac 48000Hz 2ch 256kbps size=15.0MB wall=8s`
-  (320×180 ×12, 8 fps, 60 s loop = 480 frames, 4 workers, `-preset ultrafast -crf 28`; full slow file 13 passed in 73 s; a re-render with warm loop+audio caches took 1.5 s)
+  `M6 render: 3840x2160 h264/yuv420p bt709/bt709/bt709 60.00s audio=aac 48000Hz 2ch 256kbps size=15.0MB wall=11s`
+  (320×180 ×12, 8 fps, 60 s loop = 480 frames, 4 workers, `-preset ultrafast -crf 28`; a re-render with warm loop+audio caches took 1.6 s)
+Test-infrastructure changes M6 forced (all flagged): `tests/pipeline/conftest.py::fast_heavy` now also stands in for
+  `render.encode_loop_clip/render_job_audio/concat_mux/render_qc` and `package.make_thumbnail` — without it a fast-tier
+  test that reaches RENDERING really encodes a 4K loop and really renders `spec.duration_hours` of audio (one did, for
+  16 minutes, before this landed); `tests/fakes/fake_claude.py` now puts the production note in its `PublishPlan` (M5);
+  `test_render_stage_is_m6_and_never_marks_the_job_failed` was an explicit M4 placeholder ("RENDERING is not
+  implemented") and is now `test_rendering_is_entered_only_after_approval_and_leads_to_packaged`.
 Not verified automatically: the real YouTube API (no OAuth client on this machine — fake with recorded-shape fixtures only, `external` test present); how the final file looks/sounds on YouTube after transcoding; `-preset slow` timing at production length (the M1 DoD measured 21 s for a 120 s 4K loop clip).
 Known issues: none open.
 

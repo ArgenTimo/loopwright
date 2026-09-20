@@ -82,7 +82,17 @@ warn_redundant_casts = true
 no_implicit_optional = true
 plugins = ["pydantic.mypy"]
 mypy_path = "src"
-packages = ["loopwright.engine", "loopwright.audio", "loopwright.schema"]
+packages = [
+    "loopwright.engine",
+    "loopwright.audio",
+    "loopwright.schema",
+    "loopwright.pipeline",
+    "loopwright.llm",
+    "loopwright.registry",
+    "loopwright.publish",
+    "loopwright.checks",
+    "loopwright.ui",
+]
 
 [[tool.mypy.overrides]]
 module = ["loopwright.engine.*", "loopwright.audio.*", "loopwright.schema.*"]

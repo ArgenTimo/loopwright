@@ -580,16 +580,33 @@ def test_stop_job_on_a_parked_quota_job(pipe, fast_heavy):
 
 
 # ------------------------------------------------------------------------ beyond approval
-def test_render_stage_is_m6_and_never_marks_the_job_failed(pipe, fast_heavy):
+def test_rendering_is_entered_only_after_approval_and_leads_to_packaged(pipe, fast_heavy):
+    """Was "RENDERING is not implemented (M6)"; M6 landed, so this now asserts the real path.
+
+    The heavy parts are the ``fast_heavy`` stand-ins (the real stage is covered by
+    ``tests/publish/test_render_stage.py`` with real ffmpeg); what matters here is the gate:
+    ``until="render"`` waits for the human, and after ``approve_job`` the runner walks
+    RENDERING → PACKAGED without ever marking the job FAILED.
+    """
     job_id = pipe.new_job()
     run_job(job_id, ctx=pipe.ctx(job_id))
     # not approved yet: asking for more than approval still waits for the human
     assert run_job(job_id, until="render", ctx=pipe.ctx(job_id))["state"] == "AWAITING_APPROVAL"
     approve_job(pipe.db, job_id, cfg=pipe.cfg)
+
     res = run_job(job_id, until="render", ctx=pipe.ctx(job_id))
-    assert res["state"] == "RENDERING" and res["not_implemented"] is True
-    assert "M6" in res["error"]
-    assert pipe.db.get_job(job_id).error is None
+
+    assert res["state"] == "PACKAGED", res.get("error")
+    assert "not_implemented" not in res
+    job = pipe.db.get_job(job_id)
+    assert job.error is None and job.publish_at
+    jd = pipe.job_dir(job_id)
+    assert (jd / "render" / "final.mp4").is_file()
+    assert (jd / "render" / "thumbnail.jpg").is_file()
+    assert json.loads((jd / "reports" / "metadata_lint.json").read_text())["passed"] is True
+    payload = json.loads((jd / "publish" / "metadata.json").read_text())
+    assert payload["status"]["privacyStatus"] == "private"
+    assert payload["status"]["publishAt"] == job.publish_at
 
 
 # -------------------------------------------------------------------- the real thing (slow)

@@ -1,7 +1,22 @@
 # Loopwright — progress
 
-Living checklist maintained by the builder (see `milestone-loop` skill). Newest milestone on top.
-Execution order for this build run (ARCHITECTURE §18): M0, M1, M2, M3, M4, M5, M8, M6, M7.
+**Status: complete (2026-09-20).** All eight milestones are closed. One DoD item is blocked on
+credentials the human must supply: a real YouTube upload (M6). Everything else is implemented,
+tested and demonstrated end to end against the real `claude` CLI.
+
+Final gate (2026-09-20, `uv run pytest` + `ruff` + `mypy` + `lw effects doc --check`):
+
+| Check | Result |
+|---|---|
+| pytest (fast + slow + golden + perf) | **2030 passed, 24 skipped, 0 failed** in 9 m 16 s |
+| ruff check / format | clean, 192 files |
+| mypy | clean, 79 source files (every package; strict on engine, audio, schema) |
+| `lw effects doc --check` | up to date, 21 effects |
+
+Skips are the deliberate `external` tests (real Freesound, real YouTube, real `claude`) and
+schema-random effect parameter sets rejected by cross-field validation.
+
+Execution order used: M0, M1, M2, M3, M4, M5, M8, M6, M7 (M6 and M8 overlapped).
 
 ## M7 — Hardening        status: done (2026-09-20)
 DoD: Kill -9 at each stage and `lw run` resumes correctly; WAITING_QUOTA backoff; `lw gc`; docs sync.

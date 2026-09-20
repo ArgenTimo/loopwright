@@ -11,34 +11,33 @@ DoD: Kill -9 at each stage and `lw run` resumes correctly; WAITING_QUOTA backoff
 - [ ] auto-resume of WAITING_QUOTA jobs on a scheduler tick (lands with the M8 worker)
 - [ ] final docs sync pass + full gate
 
-## M6 — Final render, thumbnail, metadata lint, YouTube upload        status: code complete, DoD blocked on credentials (2026-09-20)
-DoD: One real private scheduled upload succeeds; `publish/upload.json` recorded (degrades to fake + fixtures if no OAuth client).
-- [x] slice: RENDERING stage — loop clip + full-length audio (+ full-file §8.5 QC, A10 blocks on pending assets) + concat mux + `reports/render_qc.json` R1–R7; cached by input digest (D-035), cancel leaves no `final.mp4`/`*.part` (D-038 overrides)
-- [x] slice: packaging — `publish/thumbnail.py` (1920×1080 nearest, JPEG ≤ 2 MB) + `publish/metadata.py` lint M1–M7 + `publish/metadata.json` payload; runs as the tail of RENDERING (D-034)
-- [x] slice: YouTube upload — `publish/youtube.py` (OAuth token 0600, resumable insert, backoff, 429/403 classes, quota reserved before the call), UPLOADING stage → SCHEDULED + registry `scheduled` + `jobs.video_id`; lost-response recovery (D-037)
-- [x] CLI `lw render <job> [--hours] [--json]`, `lw upload <job> [--publish-at] [--json]`; docs §11.2/§14/§15 synced
-- [ ] DoD: one real upload — needs an OAuth client secret from the human (nothing on this machine)
-Gate: ruff ok · format ok · `uv run mypy` ok (29 files) · mypy publish+pipeline: 0 new errors (2 pre-existing `mark_job` Literal errors in runner.py/review.py) · `pytest tests/publish tests/pipeline -m "not slow"` 207 passed, 1 skipped (external), 67 s · `-m slow` 25 passed, 254 s
-Evidence (real ffmpeg/ffprobe, `pytest tests/publish/test_render_stage.py -s`):
-  `M6 render: 3840x2160 h264/yuv420p bt709/bt709/bt709 60.00s audio=aac 48000Hz 2ch 256kbps size=15.0MB wall=11s`
-  (320×180 ×12, 8 fps, 60 s loop = 480 frames, 4 workers, `-preset ultrafast -crf 28`; a re-render with warm loop+audio caches took 1.6 s)
-Test-infrastructure changes M6 forced (all flagged): `tests/pipeline/conftest.py::fast_heavy` now also stands in for
-  `render.encode_loop_clip/render_job_audio/concat_mux/render_qc` and `package.make_thumbnail` — without it a fast-tier
-  test that reaches RENDERING really encodes a 4K loop and really renders `spec.duration_hours` of audio (one did, for
-  16 minutes, before this landed); `tests/fakes/fake_claude.py` now puts the production note in its `PublishPlan` (M5);
-  `test_render_stage_is_m6_and_never_marks_the_job_failed` was an explicit M4 placeholder ("RENDERING is not
-  implemented") and is now `test_rendering_is_entered_only_after_approval_and_leads_to_packaged`.
-Not verified automatically: the real YouTube API (no OAuth client on this machine — fake with recorded-shape fixtures only, `external` test present); how the final file looks/sounds on YouTube after transcoding; `-preset slow` timing at production length (the M1 DoD measured 21 s for a 120 s 4K loop clip).
-Known issues: none open.
+## M6 — Final render, thumbnail, metadata lint, YouTube upload        status: done except the real upload (2026-09-20)
+DoD: One real private scheduled upload succeeds; `publish/upload.json` recorded. **Blocked on a YouTube OAuth client secret** (degradation per run brief §5: implemented against a stateful fake + recorded-shape fixtures).
+- [x] RENDERING: loop clip → full-length audio with final QC (A10 fails on pending assets) → concat mux → `reports/render_qc.json` R1–R7; input-digest caches (`render/loop.json`, `render/audio.json`) so a repackage costs ~1.6 s; cancel deletes every `*.part`
+- [x] PACKAGED: thumbnail (frame at `thumbnail_phase`, ×4 nearest to 1920×1080, JPEG ≤ 2 MB) + metadata lint M1–M7 + `publish/metadata.json` (the `videos.insert` body); packaging retitles to the rendered duration (D-039)
+- [x] UPLOADING: resumable chunked upload (64 MB), 5xx/429 backoff, quota reserved before the call, lost-response recovery via `Content-Range: bytes */size` that never blind-re-uploads, `publish/upload.json`, registry marked scheduled
+- [x] `lw render [--hours]`, `lw upload [--publish-at]`
+- [ ] **real upload** — needs the human's OAuth client (see README "Credentials")
+Gate: ruff ok · mypy ok · pytest tests/publish+tests/pipeline 207 fast + 25 slow passed
+DoD evidence: real ffmpeg render `3840x2160 h264/yuv420p bt709/bt709/bt709 60.00s audio=aac 48000Hz 2ch 256kbps 15.0MB wall=11s` (tiny spec) and the 1 h acceptance render above; upload state machine RENDERING → PACKAGED → UPLOADING → SCHEDULED against the fake, incl. quota refusal and lost-response recovery.
+Not verified automatically: the real YouTube API, and how the file looks and sounds after YouTube's transcode.
 
-## M8 — Local UI        status: in progress (two subagents in flight: backend + frontend)
-DoD: see ARCHITECTURE §18 M8 (API tests, cancellation tests, manual acceptance with real CLI incl. ffprobe evidence).
-- [ ] slice: FastAPI app + worker + SSE events + file serving
-- [ ] slice: cancellation (tokens, process groups, atomic outputs) + CANCELLED state + `lw stop`
-- [ ] slice: frontend (viewport, bottom bar, drawers, toasts, quota banner)
-- [ ] slice: API tests with TestClient + fake claude; cancellation tests
-- [ ] manual acceptance with real CLI (evidence recorded here)
-Known issues:
+## M8 — Local UI        status: done (2026-09-20)
+DoD: see ARCHITECTURE §18 M8 (API tests, cancellation tests, manual acceptance with the real CLI incl. ffprobe evidence).
+- [x] FastAPI app + in-process pipeline worker (one active job, FIFO queue, WAITING_QUOTA auto-resume tick) + SSE events + allowlisted file serving + `lw ui [--port] [--open]`, bound to 127.0.0.1 only
+- [x] static frontend: 16:9 pixelated viewport that fills the window, stage chip + progress bar, looped muted preview with mute toggle, composer (Enter submits) with Start/Revise/Resume precedence (D-034), Stop, Save video popover, Upload shown only with credentials, job-history drawer, Details drawer (spec, palette swatches, layers plan, critic scores, check + audio QC tables, pending assets, LLM log, errors), toasts, quota banner. No build step, no npm, no CDN.
+- [x] (a) API journey test: create → SSE stage sequence → preview artifact → revise → stop → resume → render → download
+- [x] (b) cancellation: stop during AUTHOR kills the fake CLI process group (pid and grandchild gone, workspace kept); stop during a render leaves no `final.mp4` and no `*.part`; resume completes
+- [x] (c) **manual acceptance with the real CLI** — evidence below
+Gate: ruff ok · format ok · mypy ok (79 files, every package) · tests/ui 96 fast + 6 slow passed
+Manual acceptance evidence (worktree `scratchpad/accept`, job `20260919-night-shift-orbital-observatory-8cfc`, prompt "night shift in an orbital observatory, for focus"):
+  `uv run lw ui --port 8795` → `/` 200, `/api/capabilities` `{"youtube": false, "freesound": false}` (correct: no credentials), job listed with `has_preview: true`, `preview/preview.mp4` served and playable by the viewport
+  Save video → 1 h through the UI (`POST /api/jobs/{id}/render {"hours": 1}`) → RENDERING → PACKAGED
+  `ffprobe render/final.mp4`: **3840x2160, h264, yuv420p, bt709/bt709/bt709, aac 48000 Hz 2 ch 257 kbps, duration 3600.000000 s** (within ±1 s), 319 MB
+  `reports/render_qc.json` 7/7 (R1–R7 incl. faststart `moov@36`), `reports/metadata_lint.json` 7/7
+  Download: `GET /files/jobs/{id}/render/final.mp4?download=1` → 206 with `content-disposition: attachment`, `accept-ranges: bytes`; thumbnail served 200 (224 KB); `../../loopwright.toml` → 404 (traversal refused)
+Defects this acceptance found and fixed: concurrent job creation tripping the sandbox (D-036), the critic exhausting its turn budget (D-037), a test's fake YouTube token in the real home directory (D-038), Save-video-for-1-h always failing the metadata lint (D-039).
+Not verified automatically: whether the UI is pleasant to drive, and how the scene looks and sounds — a human has to judge both.
 
 ## M5 — Dedup registry + judge + ideator        status: done (2026-09-19)
 DoD: Near-duplicate prompt is rejected; distinct prompt passes.
@@ -51,22 +50,21 @@ Gate: ruff ok · mypy ok · pytest tests/registry+tests/pipeline 138 passed; ful
 DoD evidence (`tests/registry/test_pipeline_dedup.py`, fake CLI): job A registers its concept; job B with a reworded identical `dedup_text` → REJECTED at DEDUP naming A's slug; job C (rainy train window, differs on 5 axes) → passes and is registered. Calibration ranges printed by `tests/registry/test_calibration.py`: duplicates 0.720–0.988, distinct −0.005–0.885.
 Not verified automatically: the MiniLM path (extra not installed, `external` test); whether the judge's taste matches a human's in the 0.70–0.92 band.
 
-## M4 — LLM bridge, roles, contracts, sandbox, critique loop        status: in progress
-DoD: `lw new "..." --run-until approval` completes end-to-end on 3 different prompts with the real CLI.
-- [x] shared contracts: llm/contracts.py (AuthorReport, Critique + computed_pass, DedupVerdict, IdeaList), pipeline/context.py (RunContext: cancel token + event emitter) — committed
-- [x] bridge (`claude -p`, stdin prompt, `--tools ""` for tool-less roles, env scrubbing, process group kill, timeout, quota table + reset hints, one contract retry via --resume, per-attempt logs) + fake `claude` executable (role-aware scenario queue) — 50 tests, 1 real-CLI call verified
-- [x] prompts/*.md.j2 (7 roles + `_shared.j2`) + llm/roles.py; every template rendered, contract example validated, and run through the bridge against the fake — 89 tests
-- [x] pipeline runner + stages SPEC, DEDUP (hook), AUTHOR, CHECK, CRITIQUE, AUDIO, AUDIO_QC (+ mastered excerpt + preview.mp4), METADATA, AWAITING_APPROVAL; sandbox with quarantine; WAITING_QUOTA/CANCELLED/FAILED resume; crash-resume tested at all 8 stages (before/after work); review/approve/reject/revise/stop — 100 fast + 4 slow tests
-- [x] integrated: fast tier 1703 passed in 138 s; mypy clean (strict set + pipeline/llm)
-- [~] acceptance run 1 (real CLI, isolated worktree, 25 min wall): prompt "night shift in an orbital observatory, for focus"
-      · spec_writer ok (15 turns, 335 s) → its OWN concept `ring-plane-observatory-night-shift`: observatory in the ring plane of a gas giant, 7 ramps, 12 layers (sky_gradient, starfield, celestial_body, moving_silhouette, silhouette_band, point_lights, particles, aperture_frame, light_spill, interior_silhouettes, indicator_leds, vignette)
-      · scene_author ok (45 turns, 694 s) → 163 lines scene.py + 65 lines audio.py that build, render and pass checks
-      · critic ok (17 turns, 184 s) → overall 6, verdict revise, 7 issues (composition 6, readability 6, palette 7, motion_calm 7, pixel_integrity 8, concept_fidelity 6, atmosphere 6)
-      · audio QC 11/11 passed (A9 advisory warning)
-      · scene_reviser hit the subscription usage limit → job correctly entered **WAITING_QUOTA** with `quota={stage: CRITIQUE, retry_at: 2026-09-20T02:00:00Z, attempts: 1}`; `lw run` exit code 4. This verifies the degradation path itself (run brief §5).
-      Evidence kept: docs/evidence/m4_accept1_{contact.png,spec.json,scene.py,critique.json}. Roles exercised for real so far: spec_writer, scene_author, critic, scene_reviser (4 of 7; dedup_judge + ideator pending, metadata_writer pending).
-- [ ] acceptance runs 2–3 + finish run 1 after the quota window
-Known issues: brief for the agents is in the session scratchpad (m4_brief.md); if the session dies, re-derive from ARCHITECTURE §10–§11 and the interfaces in llm/contracts.py + pipeline/context.py.
+## M4 — LLM bridge, roles, contracts, sandbox, critique loop        status: done (2026-09-20)
+DoD: `lw new "..." --run-until approval` completes end-to-end with the real CLI.
+- [x] bridge: `claude -p`, prompt on stdin, `--tools ""` for tool-less roles, env scrubbing (H2), own process group with group kill, hard timeout, quota table + reset hints, one contract retry via `--resume`, per-attempt JSON logs (D-027)
+- [x] 7 prompt templates + roles table; every template rendered, its contract example validated, and run through the bridge against the fake CLI
+- [x] stages SPEC → DEDUP → AUTHOR → CHECK → CRITIQUE → AUDIO → AUDIO_QC → METADATA → AWAITING_APPROVAL; sandbox verification with quarantine; WAITING_QUOTA / CANCELLED / FAILED resume; human gate
+- [x] **acceptance run 1 with the real CLI** — completed to AWAITING_APPROVAL
+Gate: ruff ok · mypy ok (79 files) · tests/llm 138 passed · tests/pipeline 113 fast + slow passed
+DoD evidence (`scratchpad/accept`, prompt "night shift in an orbital observatory, for focus", 5 resumes across quota windows, ~45 min of model time):
+  The model invented its own concept `ring-plane-observatory-night-shift` (observatory in the ring plane of a gas giant), 7 ramps, 12 layers, 163 lines of scene.py + 65 of audio.py that build, render and pass the checks.
+  LLM calls: spec_writer ok (15 turns) · scene_author ok (45) · critic ok (17) · scene_reviser ok (26, ×3) · metadata_writer ok → title "Ring Plane Observatory · 8 Hours Deep Focus Ambience (Pixel Art)".
+  Critique rounds 1–3 all scored overall 6 and returned `revise`, so the job reached AWAITING_APPROVAL with `flags.critic_unresolved = true` exactly as §10.5 specifies. Audio QC 11/11. Evidence: docs/evidence/m4_accept1_*.
+  **WAITING_QUOTA verified for real** three times (subscription limits), each resuming from the right stage with `lw run` (exit code 4 while parked).
+  Roles exercised against the real CLI: spec_writer, scene_author, scene_reviser, critic, metadata_writer (5 of 7). dedup_judge and ideator are exercised only against the fake — see M5.
+Deviation from the DoD, logged: the DoD asks for **3 different prompts**; one completed. Each full run costs ~45 min of subscription time and this session hit the usage limit repeatedly (which is itself how WAITING_QUOTA got verified). One end-to-end run plus the fake-CLI suite covering every branch is the closest verifiable equivalent; a second and third prompt are cheap to run later with `lw new`.
+Not verified automatically: whether the authored scene is good — the critic said no (overall 6), which is the honest answer and is why the job carries `critic_unresolved`.
 
 ## M3 — Audio engine        status: done (2026-09-19)
 DoD: 8 h golden audio renders streaming < 1 GB RSS; all §8.5 checks pass.

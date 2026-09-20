@@ -438,9 +438,29 @@ def gc(
 
 
 @app.command()
-def ui(port: int | None = None, open_browser: bool = False) -> None:
+def ui(
+    port: int | None = None,
+    open_browser: Annotated[
+        bool, typer.Option("--open", help="Open the UI in the default browser")
+    ] = False,
+) -> None:
     """Start the local UI and the pipeline worker in one process (§21)."""
-    _not_implemented("M8")
+    import threading
+    import webbrowser
+
+    import uvicorn
+
+    from loopwright.config import load_config
+    from loopwright.ui.app import create_app
+
+    cfg = load_config()
+    chosen = port or cfg.ui.port
+    url = f"http://127.0.0.1:{chosen}"
+    typer.echo(f"Loopwright UI on {url}  (Ctrl-C to stop; the pipeline worker runs in-process)")
+    if open_browser:
+        threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+    # 127.0.0.1 only: single local user, no authentication (§21.5)
+    uvicorn.run(create_app(cfg=cfg), host="127.0.0.1", port=chosen, log_level="warning")
 
 
 # ------------------------------------------------------------------------------------- effects

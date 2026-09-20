@@ -3,13 +3,13 @@
 Living checklist maintained by the builder (see `milestone-loop` skill). Newest milestone on top.
 Execution order for this build run (ARCHITECTURE §18): M0, M1, M2, M3, M4, M5, M8, M6, M7.
 
-## M7 — Hardening        status: not started
+## M7 — Hardening        status: in progress
 DoD: Kill -9 at each stage and `lw run` resumes correctly; WAITING_QUOTA backoff; `lw gc`; docs sync.
-- [ ] slice: crash-resume test at every stage (fakes)
-- [ ] slice: WAITING_QUOTA scheduler backoff (30 min → 5 h cap) + tests
-- [ ] slice: `lw gc`
-- [ ] slice: docs sync pass (api-contract-sync), README "How to use"
-Known issues:
+- [x] **kill -9 resume**: `tests/pipeline/test_kill9_resume.py` SIGKILLs a real `lw run` subprocess inside SPEC, AUTHOR, CHECK, CRITIQUE, AUDIO_QC and METADATA (kill window widened deterministically via the fake CLI's delay), then resumes to AWAITING_APPROVAL with every artifact present, ≤ 4 extra LLM calls and no duplicated critique rounds; a stale `flags.runner_pid` does not block the resume. 7 passed, stable over two runs (88 s).
+- [x] **WAITING_QUOTA backoff** in the runner (D-029): 30 min doubling to a 5 h cap, a CLI reset hint wins (clamped 60 s–5 h), `quota_attempts` cleared on the first success. Verified for real in acceptance run 1.
+- [x] **`lw gc`** (`pipeline/gc.py`): dry run by default, `--apply` deletes `render/` of SCHEDULED jobs and `render/` + `preview/` of REJECTED/FAILED jobs older than `--older-than`; live and young jobs untouched; `spec.json`/`scene/` never touched (I8). 16 tests.
+- [ ] auto-resume of WAITING_QUOTA jobs on a scheduler tick (lands with the M8 worker)
+- [ ] final docs sync pass + full gate
 
 ## M6 — Final render, thumbnail, metadata lint, YouTube upload        status: not started
 DoD: One real private scheduled upload succeeds; `publish/upload.json` recorded (degrades to fake + fixtures if no OAuth client).

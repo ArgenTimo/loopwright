@@ -18,7 +18,7 @@ DoD: One real private scheduled upload succeeds; `publish/upload.json` recorded 
 - [ ] slice: YouTube upload (fake with state + fixtures; real if credentials)
 Known issues:
 
-## M8 — Local UI        status: not started
+## M8 — Local UI        status: in progress (two subagents in flight: backend + frontend)
 DoD: see ARCHITECTURE §18 M8 (API tests, cancellation tests, manual acceptance with real CLI incl. ffprobe evidence).
 - [ ] slice: FastAPI app + worker + SSE events + file serving
 - [ ] slice: cancellation (tokens, process groups, atomic outputs) + CANCELLED state + `lw stop`
@@ -45,7 +45,14 @@ DoD: `lw new "..." --run-until approval` completes end-to-end on 3 different pro
 - [x] prompts/*.md.j2 (7 roles + `_shared.j2`) + llm/roles.py; every template rendered, contract example validated, and run through the bridge against the fake — 89 tests
 - [x] pipeline runner + stages SPEC, DEDUP (hook), AUTHOR, CHECK, CRITIQUE, AUDIO, AUDIO_QC (+ mastered excerpt + preview.mp4), METADATA, AWAITING_APPROVAL; sandbox with quarantine; WAITING_QUOTA/CANCELLED/FAILED resume; crash-resume tested at all 8 stages (before/after work); review/approve/reject/revise/stop — 100 fast + 4 slow tests
 - [x] integrated: fast tier 1703 passed in 138 s; mypy clean (strict set + pipeline/llm)
-- [ ] acceptance: 3 prompts end to end with the real CLI, each role exercised at least once — run 1 in flight in an isolated worktree (scratchpad/accept; sandbox check would revert concurrent edits in this checkout, D-031)
+- [~] acceptance run 1 (real CLI, isolated worktree, 25 min wall): prompt "night shift in an orbital observatory, for focus"
+      · spec_writer ok (15 turns, 335 s) → its OWN concept `ring-plane-observatory-night-shift`: observatory in the ring plane of a gas giant, 7 ramps, 12 layers (sky_gradient, starfield, celestial_body, moving_silhouette, silhouette_band, point_lights, particles, aperture_frame, light_spill, interior_silhouettes, indicator_leds, vignette)
+      · scene_author ok (45 turns, 694 s) → 163 lines scene.py + 65 lines audio.py that build, render and pass checks
+      · critic ok (17 turns, 184 s) → overall 6, verdict revise, 7 issues (composition 6, readability 6, palette 7, motion_calm 7, pixel_integrity 8, concept_fidelity 6, atmosphere 6)
+      · audio QC 11/11 passed (A9 advisory warning)
+      · scene_reviser hit the subscription usage limit → job correctly entered **WAITING_QUOTA** with `quota={stage: CRITIQUE, retry_at: 2026-09-20T02:00:00Z, attempts: 1}`; `lw run` exit code 4. This verifies the degradation path itself (run brief §5).
+      Evidence kept: docs/evidence/m4_accept1_{contact.png,spec.json,scene.py,critique.json}. Roles exercised for real so far: spec_writer, scene_author, critic, scene_reviser (4 of 7; dedup_judge + ideator pending, metadata_writer pending).
+- [ ] acceptance runs 2–3 + finish run 1 after the quota window
 Known issues: brief for the agents is in the session scratchpad (m4_brief.md); if the session dies, re-derive from ARCHITECTURE §10–§11 and the interfaces in llm/contracts.py + pipeline/context.py.
 
 ## M3 — Audio engine        status: done (2026-09-19)

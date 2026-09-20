@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "composition": 6,
+    "readability": 6,
+    "palette": 7,
+    "motion_calm": 7,
+    "pixel_integrity": 8,
+    "concept_fidelity": 6,
+    "atmosphere": 6
+  },
+  "overall": 6,
+  "issues": [
+    {
+      "id": "C1-1",
+      "area": "concept",
+      "severity": "major",
+      "description": "contact.png / key_0.png, lower half of the aperture (x≈140-400, y≈186-245): the dark band reads unmistakably as a night city skyline — flat-topped rectangular towers of varying height with a hard horizontal baseline. Seen through a porthole it says 'orbiting above a city', which contradicts the spec concept (an antenna truss on a station parked in the ring plane of a gas giant). Nothing in the band reads as lattice, mast or instrument structure.",
+      "fix_hint": "Layer `truss` (silhouette_band): drop the `city` profile — use a low flat/ridge profile and reduce `height` 22→10-12 with `y_base` raised so it reads as a structural spine, then add 2-3 thin vertical masts instead of tower blocks; let `truss_lights` mark the spine ends so the shape is explained by its lights."
+    },
+    {
+      "id": "C1-2",
+      "area": "readability",
+      "severity": "major",
+      "description": "key_0.png / key_4.png, lower-left outside the porthole (x≈0-140, y≈150-270): the interior rack is only ~1 value step from the interior wall, so the object itself is invisible and all that reads is a floating 1 px light rim line at y≈186 plus a stray diagonal rim from about (0,224) to (130,262). Worse, the blocky top profile of this mass echoes the skyline inside the aperture, so the two merge into one continuous silhouette that appears to pass through the window frame.",
+      "fix_hint": "Layer `scope_yoke` (interior_silhouettes): keep `color_index` 0 but make the wall behind it lighter (raise `hull_glow.strength` on that side) or give the rack `edge`/rim only along its top; change its top profile away from stacked rectangles (console_edge → a single angled yoke mass) so it cannot be confused with `truss`, and clip the lower diagonal rim so no unexplained 1 px line runs to the frame edge."
+    },
+    {
+      "id": "C1-3",
+      "area": "pixel",
+      "severity": "major",
+      "description": "key_0.png through key_7.png, left of the porthole bezel (x≈76-100, y≈78-128): a hard-edged lighter rectangle protrudes from the frame at planet height, with straight vertical left edge and flat top/bottom cuts. It does not read as light falling on a curved hull — it reads as a stray rectangular patch pasted onto the wall, and it is present at every phase.",
+      "fix_hint": "Layer `hull_glow` (light_spill): the spill is quantizing into one rectangular slab. Raise `steps` 3→5 and `falloff_px` 28→40 while lowering `strength` 0.55→0.35 so the rings follow the aperture contour, and confirm `inner_px` (12) still matches `porthole.thickness`."
+    },
+    {
+      "id": "C1-4",
+      "area": "composition",
+      "severity": "major",
+      "description": "contact.png, all panels: weight is stacked on the left — the planet sits at x≈205 and the only interior mass is also on the left (x<140) — while the right third of the aperture (x≈310-420) is bare starfield and the interior strip right of the frame (x≈430-480) is an empty flat dark field. The right half of the image has nothing to hold the eye except 4 tiny LEDs at the bottom edge.",
+      "fix_hint": "Either push `ringed_giant.center` x 214→240 so the planet sits nearer the aperture's left-third line with less dead space to its right, or balance with a second small interior mass on the right (`interior_silhouettes`, region ≈[432,120,480,270], ramp hull color_index 0) and move `status_leds.region` onto it so the right side has a readable prop instead of floating dots."
+    },
+    {
+      "id": "C1-5",
+      "area": "motion",
+      "severity": "minor",
+      "description": "motion.png, all four heat maps: the changed pixels are ~25-35 identical 1 px dot-pairs scattered evenly over the whole aperture, plus a tight cluster on the planet. Because `ice_drift` particles and `starfield` stars are both 1 px dots from the `star` ramp, the layer the spec calls primary motion is indistinguishable from star twinkle; the diff is diffuse rather than hierarchical. Within the focus budget, but the motion hierarchy does not read.",
+      "fix_hint": "Layer `ice_drift` (particles): cut `count` 26→14, give the near grains `size` 2 and `glow_rings` 1 and restrict `region` to the lower two-thirds of the aperture so they read as near-glass debris; in parallel lower `stars.twinkle_depth` 0.5→0.3 so the far plane stops competing."
+    },
+    {
+      "id": "C1-6",
+      "area": "palette",
+      "severity": "minor",
+      "description": "key_0.png, along the skyline top edge (y≈188-195): the warm `city` accent survives as only a handful of very dim orange pixels (around x≈180, 250, 292), far below the 5 % ceiling but effectively absent. The frame is therefore violet-blue plus one cream planet, with no warm anchor anywhere in the interior — a contributing cause of the slightly sterile feel.",
+      "fix_hint": "Layer `truss_lights` (point_lights): raise `count` 14→18 and use the brighter `city` entry (`color_index` 1-2) with `glow_rings` 1, and lower `blink_fraction` 0.1→0.05 so the markers are steady and reliably visible."
+    },
+    {
+      "id": "C1-7",
+      "area": "pixel",
+      "severity": "minor",
+      "description": "key_0.png / key_2.png, upper aperture sky (x≈150-400, y≈15-70): the ordered dither reads as a regular visible crosshatch grid where the gradient is nearly flat, adding a faint screen-door texture over the darkest, emptiest region rather than smoothing a transition.",
+      "fix_hint": "Layer `deep_space` (sky_gradient): either narrow the `stops` so the ramp actually changes value across the aperture (giving the dither something to break up), or lower `render.dither_strength` 0.25→0.20."
+    }
+  ],
+  "verdict": "revise",
+  "round": 1,
+  "computed_pass": false,
+  "session_id": "ebcfaf04-6f37-4893-982b-e17fef0309a5"
+}

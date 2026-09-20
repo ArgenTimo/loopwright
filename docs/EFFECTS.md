@@ -7,7 +7,7 @@ Registered effects, their stacks and parameters. Regenerate with `lw effects doc
 | Effect | Kind | Stacks | Cost (ms) | Summary |
 |---|---|---|---|---|
 | [`aperture_frame`](#aperture_frame) | layer | INTERIOR | 0.0 | Opaque hull around the aperture with a stepped bevel, optional rivets and mullions; transparent inside the opening. |
-| [`bloom_lite`](#bloom_lite) | post | POST | 3.6 | Stepped concentric glow rings around pixels brighter than a luminance threshold (binary dilation, no blur). |
+| [`bloom_lite`](#bloom_lite) | post | POST | 4.0 | Stepped concentric glow rings around pixels brighter than a luminance threshold (binary dilation, no blur). |
 | [`camera_sway`](#camera_sway) | post | POST | 0.1 | Whole-pixel periodic shift of the frame (≤ 2 px) with edge replication; for vehicles only. |
 | [`caustics`](#caustics) | layer | EXTERIOR_FAR, EXTERIOR_MID, EXTERIOR_NEAR, INTERIOR | 3.6 | Periodic caustic light network: stepped-alpha ridges of a looped noise field drifting an integer number of tiles per loop (use with ADD/SCREEN). |
 | [`celestial_body`](#celestial_body) | layer | EXTERIOR_FAR, EXTERIOR_MID | 3.5 | Shaded sphere (planet/moon) with a hard-ish terminator, a periodic surface texture rotating rotation_cycles times per loop, optional atmosphere rim, night-side city lights and equatorial rings. |
@@ -16,7 +16,7 @@ Registered effects, their stacks and parameters. Regenerate with `lw effects doc
 | [`glass_reflection`](#glass_reflection) | layer | GLASS | 0.0 | Faint static interior reflection on the glass: diagonal bands, a pane outline or a soft stepped blob. |
 | [`indicator_leds`](#indicator_leds) | layer | INTERIOR | 0.1 | Small console LEDs blinking or breathing with integer cycle counts; optional one-ring stepped glow. |
 | [`interior_silhouettes`](#interior_silhouettes) | layer | INTERIOR | 0.0 | Static foreground prop silhouette (console edge, seat back, shelf, plant, sill or a sprite) filling a region, with an optional 1-px rim light along its top edge. |
-| [`light_shafts`](#light_shafts) | layer | EXTERIOR_FAR, EXTERIOR_MID, EXTERIOR_NEAR, INTERIOR | 2.2 | Slanted light shafts with stepped (banded) intensity that pulse through the ramp entries and optionally sway sideways (use with ADD/SCREEN). |
+| [`light_shafts`](#light_shafts) | layer | EXTERIOR_FAR, EXTERIOR_MID, EXTERIOR_NEAR, INTERIOR | 2.3 | Slanted light shafts with stepped (banded) intensity that pulse through the ramp entries and optionally sway sideways (use with ADD/SCREEN). |
 | [`light_spill`](#light_spill) | layer | INTERIOR | 1.1 | Directional exterior light on the hull just outside the aperture: stepped falloff rings, brighter on the side where a sibling layer is bright (sampled once at phi=0), painted as exact ramp entries at alpha 1 (NORMAL blend; never dithered). |
 | [`moving_silhouette`](#moving_silhouette) | layer | EXTERIOR_FAR, EXTERIOR_MID, EXTERIOR_NEAR | 0.0 | A bank or inline sprite (satellite, whale, bird, train…) travelling from start to end along a line, arc or sine path during scheduled windows; transparent otherwise. |
 | [`particles`](#particles) | layer | EXTERIOR_FAR, EXTERIOR_MID, EXTERIOR_NEAR, GLASS, INTERIOR | 0.1 | Generic periodic particles: drifting, rising, falling, orbiting or wandering points with optional sway, twinkle and stepped glow rings. |
@@ -25,8 +25,8 @@ Registered effects, their stacks and parameters. Regenerate with `lw effects doc
 | [`silhouette_band`](#silhouette_band) | layer | EXTERIOR_FAR, EXTERIOR_MID, EXTERIOR_NEAR | 2.1 | Procedural horizon silhouette (hills, forest, city, reef, dunes, mountains) that fills from its profile down to the frame bottom; periodic in tile_w so it scrolls seamlessly. |
 | [`sky_gradient`](#sky_gradient) | layer | EXTERIOR_FAR | 0.7 | Vertical palette-ramp gradient (top to bottom), dithered between ramp entries by default, optionally hard-banded or slowly drifting. |
 | [`starfield`](#starfield) | layer | EXTERIOR_FAR, EXTERIOR_MID | 0.1 | Static 1-px star points with periodic twinkle; a few bright plus-shaped stars. |
-| [`vignette`](#vignette) | post | POST | 6.7 | Stepped (banded) darkening toward the corners; bands are wide enough to quantize cleanly. |
-| [`water_surface`](#water_surface) | layer | EXTERIOR_MID, EXTERIOR_NEAR | 2.1 | Opaque water from a horizon row down: stepped depth bands, periodic ripple highlights and broken vertical reflections of bright sibling layers. |
+| [`vignette`](#vignette) | post | POST | 6.3 | Stepped (banded) darkening toward the corners; bands are wide enough to quantize cleanly. |
+| [`water_surface`](#water_surface) | layer | EXTERIOR_MID, EXTERIOR_NEAR | 2.0 | Opaque water from a horizon row down: stepped depth bands, periodic ripple highlights and broken vertical reflections of bright sibling layers. |
 
 ## `aperture_frame`
 
@@ -80,7 +80,7 @@ Stepped concentric glow rings around pixels brighter than a luminance threshold 
 - **Kind:** post
 - **Stacks:** POST
 - **Tags:** bloom, glow, post
-- **Cost:** 3.6 ms/frame at 480×270 (measured by the perf test)
+- **Cost:** 4.0 ms/frame at 480×270 (measured by the perf test)
 
 ### Params
 
@@ -554,7 +554,7 @@ Slanted light shafts with stepped (banded) intensity that pulse through the ramp
 - **Kind:** layer
 - **Stacks:** EXTERIOR_FAR, EXTERIOR_MID, EXTERIOR_NEAR, INTERIOR
 - **Tags:** forest, interior, light, rays, shafts, underwater
-- **Cost:** 2.2 ms/frame at 480×270 (measured by the perf test)
+- **Cost:** 2.3 ms/frame at 480×270 (measured by the perf test)
 
 ### Params
 
@@ -1103,7 +1103,7 @@ Stepped (banded) darkening toward the corners; bands are wide enough to quantize
 - **Kind:** post
 - **Stacks:** POST
 - **Tags:** post, static, vignette
-- **Cost:** 6.7 ms/frame at 480×270 (measured by the perf test)
+- **Cost:** 6.3 ms/frame at 480×270 (measured by the perf test)
 
 ### Params
 
@@ -1137,7 +1137,7 @@ Opaque water from a horizon row down: stepped depth bands, periodic ripple highl
 - **Kind:** layer
 - **Stacks:** EXTERIOR_MID, EXTERIOR_NEAR
 - **Tags:** horizon, lake, reflection, ripple, sea, water
-- **Cost:** 2.1 ms/frame at 480×270 (measured by the perf test)
+- **Cost:** 2.0 ms/frame at 480×270 (measured by the perf test)
 
 ### Params
 

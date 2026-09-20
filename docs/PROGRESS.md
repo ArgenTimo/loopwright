@@ -3,13 +3,14 @@
 Living checklist maintained by the builder (see `milestone-loop` skill). Newest milestone on top.
 Execution order for this build run (ARCHITECTURE §18): M0, M1, M2, M3, M4, M5, M8, M6, M7.
 
-## M7 — Hardening        status: in progress
+## M7 — Hardening        status: done (2026-09-20)
 DoD: Kill -9 at each stage and `lw run` resumes correctly; WAITING_QUOTA backoff; `lw gc`; docs sync.
-- [x] **kill -9 resume**: `tests/pipeline/test_kill9_resume.py` SIGKILLs a real `lw run` subprocess inside SPEC, AUTHOR, CHECK, CRITIQUE, AUDIO_QC and METADATA (kill window widened deterministically via the fake CLI's delay), then resumes to AWAITING_APPROVAL with every artifact present, ≤ 4 extra LLM calls and no duplicated critique rounds; a stale `flags.runner_pid` does not block the resume. 7 passed, stable over two runs (88 s).
-- [x] **WAITING_QUOTA backoff** in the runner (D-029): 30 min doubling to a 5 h cap, a CLI reset hint wins (clamped 60 s–5 h), `quota_attempts` cleared on the first success. Verified for real in acceptance run 1.
-- [x] **`lw gc`** (`pipeline/gc.py`): dry run by default, `--apply` deletes `render/` of SCHEDULED jobs and `render/` + `preview/` of REJECTED/FAILED jobs older than `--older-than`; live and young jobs untouched; `spec.json`/`scene/` never touched (I8). 16 tests.
-- [ ] auto-resume of WAITING_QUOTA jobs on a scheduler tick (lands with the M8 worker)
-- [ ] final docs sync pass + full gate
+- [x] **kill -9 resume**: `tests/pipeline/test_kill9_resume.py` SIGKILLs a real `lw run` subprocess inside SPEC, AUTHOR, CHECK, CRITIQUE, AUDIO_QC and METADATA, then resumes to AWAITING_APPROVAL with every artifact present, ≤ 4 extra LLM calls and no duplicated critique rounds; a stale `flags.runner_pid` does not block the resume. 7 passed, stable over two runs.
+- [x] **WAITING_QUOTA backoff** (D-029): 30 min doubling to a 5 h cap, a CLI reset hint wins, `quota_attempts` cleared on the first success — **verified three times against the real subscription limit** during the M4 acceptance, each resuming from the right stage.
+- [x] **auto-resume**: the UI worker's scheduler tick resumes parked jobs once `quota_due(job)` has passed.
+- [x] **`lw gc`**: dry run by default, `--apply` deletes `render/` of SCHEDULED jobs and `render/` + `preview/` of REJECTED/FAILED jobs older than `--older-than`; live and young jobs untouched; `spec.json`/`scene/` never touched (I8). 16 tests.
+- [x] **docs sync**: ARCHITECTURE §8.2, §8.5, §10.1–§10.3, §12, §13, §14, §15, §21 and SCENE_AUTHORING §5, §7.4, §12, §14 brought in step with the code; `docs/EFFECTS.md` regenerated; mypy extended from 3 packages to all 79 source files.
+- [x] **credential safety**: no test can read or write the human's real credential paths (D-038, found because one had).
 
 ## M6 — Final render, thumbnail, metadata lint, YouTube upload        status: done except the real upload (2026-09-20)
 DoD: One real private scheduled upload succeeds; `publish/upload.json` recorded. **Blocked on a YouTube OAuth client secret** (degradation per run brief §5: implemented against a stateful fake + recorded-shape fixtures).

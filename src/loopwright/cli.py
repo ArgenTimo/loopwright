@@ -393,15 +393,111 @@ def revise(
 
 
 @app.command()
-def render(job: str, hours: int | None = None, as_json: JSON_OPT = False) -> None:
-    """Final loop clip + audio + mux + render_qc."""
-    _not_implemented("M6")
+def render(
+    job: str,
+    hours: Annotated[
+        int | None, typer.Option("--hours", help="1|3|8|10; overrides spec.duration_hours")
+    ] = None,
+    as_json: JSON_OPT = False,
+) -> None:
+    """Final loop clip + audio + mux + render_qc (RENDERING → PACKAGED)."""
+    from loopwright.pipeline.runner import exit_code, run_job
+    from loopwright.pipeline.stages.render import start_render
+    from loopwright.pipeline.states import JobState
+
+    db = _db()
+    j = _resolve_job(db, job)
+    if j.state is JobState.AWAITING_APPROVAL:
+        typer.echo(
+            f"{j.id} is AWAITING_APPROVAL — approve it first: lw approve {j.id}"
+            + (f" (then lw render {j.id} --hours {hours})" if hours else ""),
+            err=True,
+        )
+        raise typer.Exit(2)
+    try:
+        start_render(db, j.id, hours)
+    except LoopwrightError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(exc.exit_code) from None
+    result = run_job(j.id, until="render")
+    _render_result(j.id, result, as_json)
+    raise typer.Exit(exit_code(result))
+
+
+def _render_result(job_id: str, result: dict[str, Any], as_json: bool) -> None:
+    """Print the render outcome with the R1–R7 table (and the same data under --json)."""
+    from loopwright.pipeline.jobs import read_json
+
+    job_dir = _job_dir(job_id)
+    final = job_dir / "render" / "final.mp4"
+    qc_path = job_dir / "reports" / "render_qc.json"
+    qc = None
+    if qc_path.is_file():
+        try:
+            qc = read_json(qc_path)
+        except (OSError, ValueError):
+            qc = None
+    payload = {**result, "final": str(final) if final.is_file() else None, "render_qc": qc}
+    lines = [f"{job_id}: {result['state']}"]
+    if result.get("error"):
+        lines.append(f"  {result['error']}")
+    if qc:
+        lines.append(f"  render QC: {qc['summary']}")
+        for c in qc["checks"]:
+            mark = "FAIL" if not c["passed"] else "ok  "
+            lines.append(f"    {mark} {c['id']:<3} {c['name']:<12} {c['value']}")
+    if final.is_file():
+        lines.append(f"  {final}  ({final.stat().st_size / 1e6:.0f} MB)")
+        lines.append(f"  next: lw upload {job_id}")
+    _emit(payload, as_json, "\n".join(lines))
 
 
 @app.command()
-def upload(job: str, publish_at: str | None = None, as_json: JSON_OPT = False) -> None:
-    """Upload to YouTube as private scheduled."""
-    _not_implemented("M6")
+def upload(
+    job: str,
+    publish_at: Annotated[
+        str | None, typer.Option("--publish-at", help="ISO-8601; default: the job's slot")
+    ] = None,
+    as_json: JSON_OPT = False,
+) -> None:
+    """Upload to YouTube as a private scheduled video (PACKAGED → SCHEDULED)."""
+    from loopwright.errors import CredentialInvalid
+    from loopwright.pipeline.runner import exit_code, run_job
+    from loopwright.pipeline.stages.upload import start_upload
+    from loopwright.pipeline.states import JobState
+    from loopwright.publish import youtube
+
+    db = _db()
+    j = _resolve_job(db, job)
+    if j.state is JobState.SCHEDULED:
+        _emit(j.to_dict(), as_json, f"{j.id} is already scheduled: https://youtu.be/{j.video_id}")
+        return
+    if not youtube.have_credentials():
+        if not sys.stdin.isatty():
+            typer.echo(
+                "no YouTube OAuth token; run `lw upload` from a terminal to authorize", err=True
+            )
+            raise typer.Exit(2)
+        typer.echo("authorizing with YouTube (a browser window will open)…")
+        try:
+            youtube.authorize()
+        except CredentialInvalid as exc:
+            typer.echo(str(exc), err=True)
+            raise typer.Exit(2) from None
+    try:
+        start_upload(db, j.id, publish_at)
+    except LoopwrightError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(exc.exit_code) from None
+    result = run_job(j.id, until="upload")
+    after = db.get_job(j.id)
+    text = f"{j.id}: {result['state']}"
+    if after is not None and after.video_id:
+        text += f"  https://youtu.be/{after.video_id}  (publishes {after.publish_at})"
+    if result.get("error"):
+        text += f"\n  {result['error']}"
+    _emit({**result, "video_id": after.video_id if after else None}, as_json, text)
+    raise typer.Exit(exit_code(result))
 
 
 @app.command()

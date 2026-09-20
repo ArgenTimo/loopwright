@@ -200,19 +200,33 @@ def apply_v14(item: Any, last: dict[str, Any] | None, *, at_violation: bool = Fa
             update={"details": {"note": "no runtime LLM call has been verified for this job"}}
         )
     clean = bool(last.get("clean"))
+    foreign = list(last.get("foreign") or [])
     restored = not clean and not last.get("unrestorable")
     passed = clean or (restored and not at_violation)
+    if clean:
+        value = "foreign_changes" if foreign else "clean"
+    else:
+        value = "violation_restored" if passed else "violation"
     return item.model_copy(
         update={
             "passed": passed,
-            "warning": passed and not clean,
-            "value": "clean" if clean else ("violation_restored" if passed else "violation"),
+            "warning": passed and (not clean or bool(foreign)),
+            "value": value,
             "details": {
-                k: last.get(k) for k in ("mode", "role", "violations", "restored", "unrestorable")
+                k: last.get(k)
+                for k in ("mode", "role", "violations", "restored", "unrestorable", "foreign")
             },
-            "fix_hint": None
-            if passed
-            else "write only under your job directory (and assets/audio/ via lw assets fetch)",
+            "fix_hint": (
+                None
+                if passed and not foreign
+                else (
+                    f"another job's workspace changed while this call ran ({len(foreign)} path(s)); "
+                    "that is normal when jobs run concurrently and did not affect this job"
+                    if passed
+                    else "write only under your job directory "
+                    "(and assets/audio/ via lw assets fetch)"
+                )
+            ),
         }
     )
 

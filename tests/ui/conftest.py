@@ -11,27 +11,31 @@ are turned down so the fast tier stays fast.
 from __future__ import annotations
 
 import json
+import threading
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
-from tests.pipeline.conftest import (  # noqa: F401  (re-exported as fixtures of this package)
-    Pipe,
-    fake_claude,
-    fast_heavy,
-    pipe,
-    pipeline_root,
-)
+from tests.pipeline import conftest as pipeline_fixtures
 
 from loopwright.paths import Paths, get_paths
 from loopwright.pipeline.db import JobRow
 from loopwright.ui import events as sse
 from loopwright.ui.app import create_app
 from loopwright.ui.worker import PipelineWorker
+
+# the pipeline suite's root, fake CLI and cheap stand-ins, re-exported as fixtures of this package
+# (assignment, not `from ... import`: the names are also fixture *arguments* below)
+Pipe = pipeline_fixtures.Pipe
+pipeline_root = pipeline_fixtures.pipeline_root
+fake_claude = pipeline_fixtures.fake_claude
+pipe = pipeline_fixtures.pipe
+fast_heavy = pipeline_fixtures.fast_heavy
 
 
 def wait_for(predicate: Any, timeout_s: float = 30.0, interval_s: float = 0.02) -> Any:
@@ -47,12 +51,22 @@ def wait_for(predicate: Any, timeout_s: float = 30.0, interval_s: float = 0.02) 
 
 @dataclass
 class UI:
-    """Thin helper around the TestClient: the API plus the waits the tests need."""
+    """Thin helper around the app: the API plus the waits the tests need.
+
+    Plain requests go through ``TestClient`` (fast, in-process). The SSE stream cannot: the test
+    client runs the ASGI app to completion before it hands the response back, so reading an open
+    stream through it deadlocks. ``stream()`` therefore starts a real uvicorn server on
+    127.0.0.1 (the first time it is used) and reads the socket — which is also what the browser
+    does, including the disconnect that must end the generator.
+    """
 
     client: TestClient
     pipe: Pipe
     worker: PipelineWorker
     paths: Paths
+    app: Any
+    _server: Any = None
+    _thread: Any = None
 
     # -- HTTP ---------------------------------------------------------------------------------
     def create(self, prompt: str = "night shift in an orbital observatory", **body: Any) -> str:
@@ -97,7 +111,29 @@ class UI:
             timeout_s,
         ), "worker never went idle"
 
-    # -- SSE ----------------------------------------------------------------------------------
+    # -- a real server, for the SSE stream -----------------------------------------------------
+    def base_url(self) -> str:
+        """Start (once) a uvicorn server on 127.0.0.1 with an ephemeral port; return its URL."""
+        if self._server is None:
+            import uvicorn
+
+            config = uvicorn.Config(
+                self.app, host="127.0.0.1", port=0, log_level="warning", lifespan="off"
+            )
+            server = uvicorn.Server(config)
+            thread = threading.Thread(target=server.run, name="lw-ui-test-server", daemon=True)
+            thread.start()
+            assert wait_for(lambda: server.started or None, 30), "uvicorn did not start"
+            self._server, self._thread = server, thread
+        host, port = self._server.servers[0].sockets[0].getsockname()[:2]
+        return f"http://{host}:{port}"
+
+    def close_server(self) -> None:
+        if self._server is not None:
+            self._server.should_exit = True
+            self._thread.join(15)
+            self._server = self._thread = None
+
     def stream(
         self,
         job_id: str,
@@ -105,19 +141,22 @@ class UI:
         *,
         last_event_id: int | None = None,
         headers: dict[str, str] | None = None,
-        timeout_s: float = 90.0,
+        timeout_s: float = 120.0,
     ) -> list[dict[str, Any]]:
-        """Read the job's event stream until ``stop(event, events)`` is true.
+        """Read the job's event stream until ``stop(event, events)`` is true (or it closes).
 
-        The keep-alive interval is turned right down (see the ``ui`` fixture), so a stream that
-        stops producing events still wakes this loop and the deadline is enforced.
+        The keep-alive interval is turned right down (see the ``ui`` fixture), so even a silent
+        stream wakes this loop regularly and the deadline is enforced instead of hanging.
         """
-        url = f"/api/jobs/{job_id}/events"
+        url = f"{self.base_url()}/api/jobs/{job_id}/events"
         if last_event_id is not None:
             url += f"?last_event_id={last_event_id}"
         events: list[dict[str, Any]] = []
         deadline = time.monotonic() + timeout_s
-        with self.client.stream("GET", url, headers=headers or {}) as r:
+        with (
+            httpx.Client(timeout=httpx.Timeout(30.0)) as client,
+            client.stream("GET", url, headers=headers or {}) as r,
+        ):
             assert r.status_code == 200, r.read()
             assert r.headers["content-type"].startswith("text/event-stream")
             fields: dict[str, str] = {}
@@ -132,16 +171,31 @@ class UI:
                     continue
                 if not fields:
                     continue
-                event = {
-                    "id": int(fields.get("id", 0)),
-                    "event": fields.get("event", ""),
-                    "data": json.loads(fields.get("data", "{}")),
-                }
+                events.append(
+                    {
+                        "id": int(fields.get("id", 0)),
+                        "event": fields.get("event", ""),
+                        "data": json.loads(fields.get("data", "{}")),
+                    }
+                )
                 fields = {}
-                events.append(event)
-                if stop(event, events):
+                if stop(events[-1], events):
                     break
         return events
+
+    def raw_stream(self, job_id: str, stop_after: Any, timeout_s: float = 20.0) -> list[str]:
+        """Raw SSE lines (comments included), for the keep-alive test."""
+        lines: list[str] = []
+        deadline = time.monotonic() + timeout_s
+        with (
+            httpx.Client(timeout=httpx.Timeout(timeout_s)) as client,
+            client.stream("GET", f"{self.base_url()}/api/jobs/{job_id}/events") as r,
+        ):
+            for line in r.iter_lines():
+                lines.append(line)
+                if stop_after(line) or time.monotonic() > deadline:
+                    break
+        return lines
 
 
 @pytest.fixture
@@ -157,16 +211,21 @@ def ui(pipe: Pipe, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[
     app = create_app(
         db=pipe.db, cfg=pipe.cfg, paths=paths, worker=worker, static_dir=tmp_path / "static"
     )
+    helper: UI | None = None
     try:
         with TestClient(app) as client:
-            yield UI(client, pipe, worker, paths)
+            helper = UI(client, pipe, worker, paths, app)
+            yield helper
     finally:
+        if helper is not None:
+            helper.close_server()
         worker.shutdown(timeout=20)
 
 
 @pytest.fixture
 def render_stage(monkeypatch: pytest.MonkeyPatch) -> Any:
-    """Register a stand-in RENDERING stage (M6 is not written yet).
+    """Register a stand-in RENDERING stage, so UI tests never pay for a real 4K render (M6's own
+    tests cover ``stages/render.py``).
 
     It behaves like the real one has to: it writes ``render/final.mp4.part`` first, emits
     ``render_progress`` events, honours the cancel token between frames and only renames the

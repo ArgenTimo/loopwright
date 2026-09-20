@@ -342,7 +342,8 @@ Verdict: `pass` if overall ≥ 7, every score ≥ 5, no blocking issues; `reject
 - **Description:** 2 short sentences painting the scene; one line "What you'll hear: …" listing 3–4 sound elements; one line of suggested uses; the production note from config; 3–5 hashtags at the end.
 - **Tags:** ≤ 15, mix of scene nouns, purpose, format ("pixel art", "ambience", "8 hours").
 - **thumbnail_phase:** pick a phase where the focal element and any scheduled event look best in the contact sheet.
-- Forbidden: medical/therapeutic claims (cure, treat, heal, therapy, insomnia treatment), "no ads", superlatives like "#1"/"best ever", brand or franchise names, clickbait that misrepresents the scene.
+- Forbidden: medical/therapeutic claims (cure, treat, heal, therapy, insomnia treatment), "no ads", superlatives like "#1"/"best ever", brand or franchise names, clickbait that misrepresents the scene. No URL in the title (links belong in the description).
+- Your plan is checked by the metadata lint M1–M7 (ARCHITECTURE §14.2) before the video is packaged: title ≤ 90 chars with a purpose keyword **and** the rendered hours, no banned claim anywhere, ≤ 15 tags / ≤ 500 characters, the production note verbatim in a non-empty description ≤ 4500 characters. A failing lint stops the release until a human fixes it, so follow the pattern exactly.
 
 ---
 

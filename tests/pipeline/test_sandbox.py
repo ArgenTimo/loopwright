@@ -83,12 +83,34 @@ def test_new_file_outside_is_a_violation_and_is_removed(tree: Path):
     assert sandbox.verify(sandbox.snapshot(tree, JOB)).clean
 
 
-def test_another_jobs_workspace_is_protected(tree: Path):
+def test_another_jobs_workspace_is_reported_but_never_fatal(tree: Path):
+    """Expectation changed in D-036 (was: a sibling workspace is a violation).
+
+    Jobs run concurrently: the UI worker writes ``jobs/<other>/input.json`` the moment a second
+    job is created, and a human can do the same from another terminal while this job's `claude`
+    call is in flight. Treating that as this model's violation failed the running job on ordinary
+    use. Sibling workspaces are now reported as ``foreign`` (a V14 warning) and left alone; the
+    engine, tests, docs, prompts and examples remain hard violations, which is what I7 protects.
+    """
     snap = sandbox.snapshot(tree, JOB)
-    (tree / "jobs" / "other-job" / "scene.py").write_text("x = 1\n")
+    sibling = tree / "jobs" / "other-job" / "scene.py"
+    sibling.write_text("x = 1\n")
     res = sandbox.verify(snap)
-    assert res.violations == ["jobs/other-job/scene.py"]
-    assert not (tree / "jobs" / "other-job" / "scene.py").exists()
+    assert res.clean and res.violations == []
+    assert res.foreign == ["jobs/other-job/scene.py"]
+    assert sibling.read_text() == "x = 1\n"  # another job's work is never touched
+
+
+def test_the_engine_is_still_protected_while_a_sibling_job_changes(tree: Path):
+    """A foreign change must not mask a real violation happening in the same call."""
+    snap = sandbox.snapshot(tree, JOB)
+    (tree / "jobs" / "other-job" / "input.json").write_text("{}\n")
+    evil = tree / "src" / "loopwright" / "evil.py"
+    evil.write_text("import os\n")
+    res = sandbox.verify(snap)
+    assert res.violations == ["src/loopwright/evil.py"] and not res.clean
+    assert res.foreign == ["jobs/other-job/input.json"]
+    assert not evil.exists()
 
 
 def test_report_only_mode_does_not_touch_files(tree: Path):

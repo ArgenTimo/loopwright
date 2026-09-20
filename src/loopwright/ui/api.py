@@ -247,8 +247,8 @@ def build_router(
             raise HTTPException(409, f"job {job_id} is {job.state} and has no stage to resume from")
         if job.state not in RESUMABLE and job.state not in WORKING:
             raise HTTPException(409, f"job {job_id} is {job.state}; nothing to resume")
-        queued = submit(job_id, "approval")
-        return out(job_id, 202, queued=queued)
+        submit(job_id, "approval")
+        return out(job_id, 202)
 
     @router.post("/jobs/{job_id}/revise")
     def revise(job_id: str, body: ReviseJob) -> JSONResponse:
@@ -258,8 +258,8 @@ def build_router(
             gate.revise_job(ctx, body.note)
         except LoopwrightError as exc:
             raise HTTPException(409, str(exc)) from None
-        queued = submit(job_id, "approval")
-        return out(job_id, 202, queued=queued)
+        submit(job_id, "approval")
+        return out(job_id, 202)
 
     @router.post("/jobs/{job_id}/render")
     def render(job_id: str, body: RenderJob = Body(default_factory=RenderJob)) -> JSONResponse:
@@ -273,9 +273,8 @@ def build_router(
                 gate.approve_job(db, job_id, cfg=cfg)
             except LoopwrightError as exc:
                 raise HTTPException(409, str(exc)) from None
-        queued = submit(job_id, "render")
-        missing = not stage_implemented(JobState.RENDERING)
-        return out(job_id, 202, queued=queued, not_implemented=missing)
+        submit(job_id, "render")
+        return out(job_id, 202, not_implemented=not stage_implemented(JobState.RENDERING))
 
     @router.post("/jobs/{job_id}/upload")
     def upload(job_id: str, body: UploadJob = Body(default_factory=UploadJob)) -> JSONResponse:
@@ -290,9 +289,8 @@ def build_router(
             except ValueError:
                 raise HTTPException(422, "publish_at must be ISO-8601") from None
             db.update_job(job_id, publish_at=body.publish_at)
-        queued = submit(job_id, "upload")
-        missing = not stage_implemented(JobState.UPLOADING)
-        return out(job_id, 202, queued=queued, not_implemented=missing)
+        submit(job_id, "upload")
+        return out(job_id, 202, not_implemented=not stage_implemented(JobState.UPLOADING))
 
     # ----------------------------------------------------------------------------------- events
     @router.get("/jobs/{job_id}/events")

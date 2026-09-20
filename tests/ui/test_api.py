@@ -232,21 +232,33 @@ def test_render_refuses_a_job_that_has_not_been_through_the_gate(ui):
     assert r.status_code == 409 and "cannot be rendered" in r.json()["detail"]
 
 
-def test_render_without_the_m6_stage_is_accepted_and_says_so(ui, fast_heavy):
-    """M6 is not written yet: the job is approved and queued, the runner refuses the stage, and
-    the UI is told — the job must not be marked FAILED."""
+def test_render_approves_the_job_and_queues_it(ui, fast_heavy, render_stage):
+    render_stage(steps=1)
     job_id = ui.pipe.new_job()
     ui.pipe.db.transition(job_id, JobState.AWAITING_APPROVAL, {"by": "test"})
     r = ui.client.post(f"/api/jobs/{job_id}/render", json={"hours": 1})
     assert r.status_code == 202, r.text
     body = r.json()
-    assert body["not_implemented"] is True
+    assert body["not_implemented"] is False  # the M6 stage is registered
     assert body["flags"]["render_hours"] == 1
-    ui.wait_idle()
-    assert str(ui.row(job_id).state) == "RENDERING"
+    ui.wait_state(job_id, "PACKAGED")
+    assert ui.row(job_id).publish_at  # approval picked a slot
     assert ui.row(job_id).error is None
-    errors = [e.detail for e in ui.pipe.db.events(job_id, kinds={"error"})]
-    assert errors and "M6" in errors[-1]["message"]
+
+
+def test_render_of_a_stage_that_does_not_exist_yet_is_accepted_and_says_so(
+    ui, fast_heavy, render_stage, monkeypatch
+):
+    """A milestone that is not written yet must not fail the job: the API answers 202 with
+    ``not_implemented`` (the runner's own refusal reaches the UI as an event, see test_worker)."""
+    from loopwright.ui import api as api_module
+
+    render_stage(steps=1)
+    monkeypatch.setattr(api_module, "stage_implemented", lambda state: False)
+    job_id = ui.pipe.new_job()
+    ui.pipe.db.transition(job_id, JobState.AWAITING_APPROVAL, {"by": "test"})
+    r = ui.client.post(f"/api/jobs/{job_id}/render", json={"hours": 1})
+    assert r.status_code == 202 and r.json()["not_implemented"] is True
 
 
 def test_render_hours_default_to_the_spec(ui, fast_heavy, render_stage):

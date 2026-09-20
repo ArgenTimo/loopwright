@@ -41,8 +41,10 @@ TABLE: dict[str, tuple[int, type, str]] = {
     "dedup_judge": (1, DedupVerdict, "job"),
     "scene_author": (60, AuthorReport, "job"),
     "scene_reviser": (40, AuthorReport, "job"),
-    "critic": (6, Critique, "job"),
-    "metadata_writer": (4, PublishPlan, "job"),
+    # raised from §10.2's 6 and 4 after a live run exhausted the critic's turns mid-inspection
+    # (D-037): every image the role opens costs a turn, and the critic opens up to eleven
+    "critic": (20, Critique, "job"),
+    "metadata_writer": (10, PublishPlan, "job"),
 }
 # The only pattern forms the installed CLI matches the way we need: `Bash(<prefix>:*)` (prefix on a
 # word boundary) or a wildcard `Bash(... *)`/`Bash(.../*)` with the star at the very end.

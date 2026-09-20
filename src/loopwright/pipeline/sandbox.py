@@ -75,6 +75,8 @@ class SandboxResult:
     violations: list[str] = field(default_factory=list)
     restored: list[str] = field(default_factory=list)
     unrestorable: list[str] = field(default_factory=list)
+    #: changes inside ANOTHER job's workspace — reported, never fatal (D-036)
+    foreign: list[str] = field(default_factory=list)
     checked_at: str = ""
 
     def to_dict(self) -> dict[str, Any]:
@@ -84,6 +86,7 @@ class SandboxResult:
             "violations": self.violations,
             "restored": self.restored,
             "unrestorable": self.unrestorable,
+            "foreign": self.foreign,
             "checked_at": self.checked_at,
         }
 
@@ -103,11 +106,26 @@ def _sha1(path: Path) -> str | None:
 
 
 def _allowed(rel: str, job_id: str) -> bool:
+    """Paths this job's LLM call may legitimately create or change (I7)."""
     rel = rel.replace(os.sep, "/")
     return rel.startswith((f"jobs/{job_id}/", "assets/audio/")) or rel in (
         f"jobs/{job_id}",
         "assets/audio",
     )
+
+
+def _foreign_job(rel: str, job_id: str) -> bool:
+    """A path inside ANOTHER job's workspace (D-036).
+
+    The pipeline runs jobs concurrently: the UI worker can create a job (writing
+    ``jobs/<other>/input.json``) while this job's ``claude`` call is in flight, and a human can do
+    the same from a second terminal. Those changes are not this model's doing, and failing the
+    running job for them would make routine use impossible. They are reported as ``foreign`` and
+    surfaced as a V14 warning instead of a violation; the engine, tests, docs, prompts and examples
+    stay hard violations, which is what I7 exists to protect.
+    """
+    rel = rel.replace(os.sep, "/")
+    return rel.startswith("jobs/") and not _allowed(rel, job_id)
 
 
 def _git(root: Path, *args: str) -> subprocess.CompletedProcess[bytes]:
@@ -227,6 +245,10 @@ def verify(snap: Snapshot, *, restore: bool = True) -> SandboxResult:
         after = {p: s for p, s in _git_status(root).items() if not _allowed(p, job_id)}
         for rel in sorted(set(after) | set(snap.status)):
             f = root / rel
+            if _foreign_job(rel, job_id):  # another job's workspace (D-036)
+                if after.get(rel) != snap.status.get(rel) or _sha1(f) != snap.hashes.get(rel):
+                    res.foreign.append(rel)
+                continue
             if rel in snap.status:
                 now = _sha1(f) if f.is_file() or f.is_symlink() else None
                 if now == snap.hashes.get(rel):
@@ -264,6 +286,9 @@ def verify(snap: Snapshot, *, restore: bool = True) -> SandboxResult:
             if after_h.get(rel) == snap.hashes.get(rel) and (rel in after_h) == (
                 rel in snap.hashes
             ):
+                continue
+            if _foreign_job(rel, job_id):  # another job's workspace (D-036)
+                res.foreign.append(rel)
                 continue
             res.violations.append(rel)
             if not restore:

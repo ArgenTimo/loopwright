@@ -113,8 +113,10 @@ ROLES: dict[Role, RoleDef] = {
     "dedup_judge": _role("dedup_judge", (), 1, DedupVerdict, short_timeout=True),
     "scene_author": _role("scene_author", _AUTHOR_TOOLS, 60, AuthorReport),
     "scene_reviser": _role("scene_reviser", _AUTHOR_TOOLS, 40, AuthorReport),
-    "critic": _role("critic", ("Read",), 6, Critique, short_timeout=True),
-    "metadata_writer": _role("metadata_writer", ("Read",), 4, PublishPlan, short_timeout=True),
+    # the critic opens up to 11 images (contact, motion, seam, key_0..7) plus spec.json, and each
+    # Read costs a turn — §10.2's 6 was exhausted mid-inspection on a real run (D-037)
+    "critic": _role("critic", ("Read",), 20, Critique, short_timeout=True),
+    "metadata_writer": _role("metadata_writer", ("Read",), 10, PublishPlan, short_timeout=True),
 }
 
 # Optional context per role. Anything not listed here and not supplied by the caller makes the

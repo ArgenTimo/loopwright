@@ -11,12 +11,19 @@ DoD: Kill -9 at each stage and `lw run` resumes correctly; WAITING_QUOTA backoff
 - [ ] auto-resume of WAITING_QUOTA jobs on a scheduler tick (lands with the M8 worker)
 - [ ] final docs sync pass + full gate
 
-## M6 — Final render, thumbnail, metadata lint, YouTube upload        status: not started
+## M6 — Final render, thumbnail, metadata lint, YouTube upload        status: code complete, DoD blocked on credentials (2026-09-20)
 DoD: One real private scheduled upload succeeds; `publish/upload.json` recorded (degrades to fake + fixtures if no OAuth client).
-- [ ] slice: final loop clip + concat mux + render_qc
-- [ ] slice: thumbnail + metadata lint
-- [ ] slice: YouTube upload (fake with state + fixtures; real if credentials)
-Known issues:
+- [x] slice: RENDERING stage — loop clip + full-length audio (+ full-file §8.5 QC, A10 blocks on pending assets) + concat mux + `reports/render_qc.json` R1–R7; cached by input digest (D-035), cancel leaves no `final.mp4`/`*.part` (D-038 overrides)
+- [x] slice: packaging — `publish/thumbnail.py` (1920×1080 nearest, JPEG ≤ 2 MB) + `publish/metadata.py` lint M1–M7 + `publish/metadata.json` payload; runs as the tail of RENDERING (D-034)
+- [x] slice: YouTube upload — `publish/youtube.py` (OAuth token 0600, resumable insert, backoff, 429/403 classes, quota reserved before the call), UPLOADING stage → SCHEDULED + registry `scheduled` + `jobs.video_id`; lost-response recovery (D-037)
+- [x] CLI `lw render <job> [--hours] [--json]`, `lw upload <job> [--publish-at] [--json]`; docs §11.2/§14/§15 synced
+- [ ] DoD: one real upload — needs an OAuth client secret from the human (nothing on this machine)
+Gate: ruff ok · format ok · `uv run mypy` ok (29 files) · mypy publish+pipeline: 0 new errors (2 pre-existing `mark_job` Literal errors in runner.py/review.py) · tests/publish 95 passed (13 slow incl. a real 4K render), tests/pipeline unchanged
+Evidence (real ffmpeg/ffprobe, `pytest tests/publish/test_render_stage.py -s`):
+  `M6 render: 3840x2160 h264/yuv420p bt709/bt709/bt709 60.00s audio=aac 48000Hz 2ch 256kbps size=15.0MB wall=8s`
+  (320×180 ×12, 8 fps, 60 s loop = 480 frames, 4 workers, `-preset ultrafast -crf 28`; full slow file 13 passed in 73 s; a re-render with warm loop+audio caches took 1.5 s)
+Not verified automatically: the real YouTube API (no OAuth client on this machine — fake with recorded-shape fixtures only, `external` test present); how the final file looks/sounds on YouTube after transcoding; `-preset slow` timing at production length (the M1 DoD measured 21 s for a 120 s 4K loop clip).
+Known issues: none open.
 
 ## M8 — Local UI        status: in progress (two subagents in flight: backend + frontend)
 DoD: see ARCHITECTURE §18 M8 (API tests, cancellation tests, manual acceptance with real CLI incl. ffprobe evidence).

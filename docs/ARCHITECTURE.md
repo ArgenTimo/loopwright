@@ -519,8 +519,8 @@ Implementation requirements:
 | `dedup_judge` | candidate dedup_text + top-5 neighbors | `DedupVerdict {duplicate: bool, nearest_slug, reason}` | none | 1 |
 | `scene_author` | spec.json, SCENE_AUTHORING.md (full), golden example path | `AuthorReport` | Read, Write, Edit, Glob, Grep, Bash(`lw preview*`, `lw check*`, `lw effects list*`, `lw assets search*`, `lw assets fetch*`, `python -m pytest jobs/*`) | 60 |
 | `scene_reviser` | same + latest `critique_N.json` / `audio_qc.json` | `AuthorReport` | same as author | 40 |
-| `critic` | preview PNGs, spec.json, SCENE_AUTHORING.md §10 rubric | `Critique` | Read | 6 |
-| `metadata_writer` | spec, preview contact sheet, SCENE_AUTHORING.md §12 | `PublishPlan` | Read | 4 |
+| `critic` | preview PNGs, spec.json, SCENE_AUTHORING.md §10 rubric | `Critique` | Read | 20 (it opens up to 11 images; D-037) |
+| `metadata_writer` | spec, preview contact sheet, SCENE_AUTHORING.md §12 | `PublishPlan` | Read | 10 |
 
 Bash permissions use the CLI's prefix form `Bash(<command prefix>:*)` (matches the bare command or the prefix followed by arguments); roles are told to run one plain command per Bash call (no `cd`, `uv run`, pipes, `&&`, redirects). User prompts and human notes are wrapped in `<user_prompt>` / `<human_note>` tags and declared to be data. The first line of every prompt is `ROLE: <role>`.
 
@@ -528,7 +528,7 @@ Prompt templates MUST instruct the model to read the referenced doc sections fro
 
 ### 10.3 Sandbox verification
 After every `scene_author`/`scene_reviser` call:
-1. `git status --porcelain` (or file hashing) MUST show changes only under `jobs/<id>/` and `assets/audio/` (fetch). Anything else → revert those paths, mark stage failed with `SANDBOX_VIOLATION`.
+1. `git status --porcelain` (or file hashing) MUST show changes only under `jobs/<id>/` and `assets/audio/` (fetch). Anything else → quarantine a copy under `jobs/<id>/reports/sandbox_quarantine/`, revert those paths, mark the stage failed with `SANDBOX_VIOLATION`. **Exception:** paths inside *another* job's workspace are reported as `foreign` and left alone (jobs run concurrently — D-036); they become a V14 warning, never a failure.
 2. Scene files are statically scanned (AST) for forbidden imports/calls: `random`, `time`, `os.system`, `subprocess`, `socket`, `requests`, `urllib`, `open(` outside `sc`/`ac` asset loaders, `np.random.seed`, `np.random.<fn>` global usage, `hash(`. Violations → CHECK failure with line numbers.
 
 ### 10.4 Output contracts (`loopwright.llm.contracts`)
@@ -586,9 +586,14 @@ jobs/<YYYYMMDD>-<slug>-<4hex>/
 ├── preview/ contact.png motion.png seam.png preview.mp4
 ├── reports/ spec.json check.json critique_1.json … audio_qc.json render_qc.json metadata_lint.json
 ├── render/ loop.mp4 audio.flac final.mp4 thumbnail.jpg      # gitignored, deletable after upload
-├── publish/ metadata.json upload.json
+│         loop.json audio.json                               # input digests: what the caches are valid for
+├── publish/ metadata.json upload.json upload_session.json?  # payload, API response, resumable session
 └── llm/ 01_spec_writer.json …
 ```
+`render/loop.json` and `render/audio.json` are written only after a complete render and record the
+scene-code digest, the spec digest, the encoder settings and the duration; a re-entered RENDERING
+stage reuses a product whose digests still match and re-renders otherwise (D-035).
+`publish/upload_session.json` exists only while an upload is in flight or was interrupted (D-037).
 
 ### 11.3 Human approval gate
 `lw review <job>` prints a one-screen summary: concept, purpose, palette swatch path, critic scores + unresolved issues, audio QC table, pending assets, metadata, and opens `preview/preview.mp4`. Actions: `lw approve <job> [--publish-at ISO8601]`, `lw reject <job> --reason "..."`, `lw revise <job> --note "..."` (sends note to `scene_reviser`, returns to CHECK).
@@ -638,19 +643,62 @@ Checks MUST output machine-readable results with `id`, `passed`, `value`, `thres
 
 ## 14. Packaging & upload
 
+The RENDERING stage produces the deliverable and then packages it (`stages/render.py` →
+`stages/package.py`, D-034); PACKAGED waits for the human, who starts the upload
+(`lw upload`, UI Upload → `stages/upload.py`).
+
+### 14.0 Final render QC (`reports/render_qc.json`)
+A `CheckReport(kind="visual")` computed from one `ffprobe` call plus the first 64 KB of the container.
+
+| ID | Check | Rule |
+|---|---|---|
+| R1 | Resolution | 3840×2160 |
+| R2 | Video codec | `h264` + `yuv420p` |
+| R3 | Color tags | `bt709` / `bt709` / `bt709` |
+| R4 | Duration | requested duration ± 1 s |
+| R5 | Audio stream | `aac`, 48 kHz, stereo, ≥ 192 kbps |
+| R6 | File size | > 1 MB per rendered hour |
+| R7 | Faststart | `moov` appears before `mdat` in the header |
+
+A failing R-check fails the stage. Duration = `flags.render_hours` (1/3/8/10, D-003) else
+`spec.duration_hours`; `flags.render_seconds` / `LW_RENDER_SECONDS` override it in seconds for
+tests and scene debugging, and `flags.render_preset` / `flags.render_crf` override the §7.8
+encoder settings (D-038). The full-length audio is rendered once (§8.4) and QC'd on the whole file
+with `final=True`, so an unapproved CC0 asset (A10) blocks the final render and the stage names the
+asset ids and `lw assets approve <id>`.
+
 ### 14.1 Thumbnail
-- Render frame at `publish.thumbnail_phase`, scale ×4 → 1920×1080, JPEG quality 90, ≤ 2 MB (reduce quality stepwise if needed). Optional text overlay OFF in v1.
+- Render frame at `publish.thumbnail_phase`, scale ×4 → 1920×1080 (×6 from 320×180), JPEG quality 90 at 4:4:4, ≤ 2 MB (quality steps 90 → 85 → 80 → 75 → 70). Optional text overlay OFF in v1.
 
 ### 14.2 Metadata lint (`reports/metadata_lint.json`)
-- Title ≤ 90 chars (warn > 70), contains purpose keyword and duration (e.g. "8 Hours").
-- Banned claims (case-insensitive): `cure`, `treat`, `therapy`, `heal`, `insomnia treatment`, `guaranteed`, `no ads`, `#1`, `best in the world`, franchise/brand names from `cfg.lint.banned_terms`.
-- Tags ≤ 15, total ≤ 500 chars. Description includes a short production note (config string, default: "Scene procedurally generated with code; soundscape built from procedural synthesis and CC0 field recordings.").
+A `CheckReport(kind="visual")` over `spec.publish`; a failure fails the stage (fix `spec.json` or
+`lw revise`, then `lw render` again — the loop and audio renders are reused).
+
+| ID | Check | Rule |
+|---|---|---|
+| M1 | Title length | ≤ 90 characters, warning above 70 |
+| M2 | Title contents | a purpose keyword **and** the rendered duration ("8 Hours" / "8 Hour" / "8-Hour" / "8H") |
+| M3 | Banned claims | none of `cure`, `treat`, `therapy`, `heal`, `insomnia treatment`, `guaranteed`, `no ads`, `#1`, `best in the world` + `cfg.lint.banned_terms` in title, description or tags (case-insensitive, word boundaries) |
+| M4 | Tags | ≤ 15 tags and ≤ 500 characters in total |
+| M5 | Production note | the description contains `cfg.publish.production_note` verbatim |
+| M6 | Description | non-empty, ≤ 4500 characters |
+| M7 | No links in title | no URL or bare domain in the title |
+
+Purpose keywords: sleep → sleep / sleeping / bedtime / slumber / night / deep rest; focus → focus /
+focused / study / studying / concentration / deep work / work; relax → relax / relaxing /
+relaxation / calm / calming / chill / unwind / ambience. Production note default: "Scene
+procedurally generated with code; soundscape built from procedural synthesis and CC0 field
+recordings."
+
+`publish/metadata.json` carries both the `metadata_writer` plan (`plan`) and the ready
+`videos.insert` body (`snippet`, `status`).
 
 ### 14.3 YouTube upload
-- OAuth 2.0 installed-app flow; token stored at `~/.config/loopwright/youtube_token.json` (0600).
-- `videos.insert` resumable upload (chunk 64 MB, retry with backoff on 5xx), `status.privacyStatus="private"`, `status.publishAt=<ISO>`, `status.selfDeclaredMadeForKids=false`, `snippet.categoryId=cfg.publish.category_id`, `snippet.defaultLanguage="en"`. Synthetic-media disclosure field is controlled by `cfg.publish.contains_synthetic_media` (human sets policy; do not decide in code).
-- Then `thumbnails.set`. Record response in `publish/upload.json`, update registry `video_id`, `status="scheduled"`.
-- Quota awareness: `videos.insert` ≈ 1600 units; keep a daily counter in SQLite and refuse uploads that would exceed `cfg.publish.daily_quota_units`.
+- OAuth 2.0 installed-app flow, scope `youtube.upload`; token stored at `~/.config/loopwright/youtube_token.json` (0600, `LW_YOUTUBE_TOKEN` overrides), client secret from `LW_YOUTUBE_CLIENT_SECRET` or `~/.config/loopwright/client_secret.json`. The consent flow runs only from a terminal (`lw upload`); a stage never opens a browser. `google-auth-oauthlib` is imported lazily and only for that flow (D-036).
+- `videos.insert` resumable upload (chunk 64 MB, retry with backoff on 5xx and connection errors, never on 4xx except 429), `status.privacyStatus="private"`, `status.publishAt=<ISO>`, `status.selfDeclaredMadeForKids=false`, `status.containsSyntheticMedia=cfg.publish.contains_synthetic_media` (human sets policy; do not decide in code), `snippet.categoryId=cfg.publish.category_id`, `snippet.defaultLanguage="en"`.
+- Then `thumbnails.set`. Record response in `publish/upload.json`, set `jobs.video_id`, update registry `video_id`, `status="scheduled"`.
+- Quota awareness: `videos.insert` = 1600 units, `thumbnails.set` = 50, `videos.list` = 1; the daily counter in SQLite is incremented **before** the call (a failed insert still costs quota) and a reservation that would exceed `cfg.publish.daily_quota_units` is refused → `QuotaExceeded` → `WAITING_QUOTA` with a retry hint at the next quota reset (midnight Pacific).
+- Interruptions: the session URI is persisted in `publish/upload_session.json` before the first byte; a resume asks the session for its status (free) and either recovers the lost response or continues from the last confirmed byte. A session the server has forgotten fails the stage instead of re-uploading (D-037).
 
 ---
 
@@ -664,8 +712,8 @@ lw run <job>                                         # continue pipeline from cu
 lw preview <job>                                     # §7.8 preview artifacts
 lw check <job> [--visual] [--audio] [--json]         # §12 / §8.5
 lw review <job> | approve <job> [--publish-at] | reject <job> --reason | revise <job> --note
-lw render <job>                                      # final loop + audio + mux + render_qc
-lw upload <job>
+lw render <job> [--hours 1|3|8|10] [--json]          # final loop + audio + mux + render_qc + packaging
+lw upload <job> [--publish-at ISO8601] [--json]      # PACKAGED → private scheduled video
 lw effects list [--json] | doc | promote <job> <Class>
 lw assets search "<text>" [--json] | fetch "<query>" --tags a,b [--limit n] | approve <asset_id>
 lw registry similar "<text>" | add-external "<dedup_text>"

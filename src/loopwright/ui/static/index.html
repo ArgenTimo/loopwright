@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Loopwright</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%230b0c0e'/><rect x='3' y='5' width='10' height='6' fill='%237fd1ff'/><rect x='5' y='7' width='6' height='2' fill='%230b0c0e'/></svg>">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body class="booting">
+
+<header id="topbar">
+  <button id="btn-toggle-left" class="icon-btn" type="button" aria-label="Toggle job history" aria-expanded="true" title="Job history (Ctrl+B)">
+    <span class="glyph" aria-hidden="true">☰</span>
+  </button>
+  <span id="brand">Loopwright</span>
+
+  <div id="topbar-center">
+    <span id="job-title" class="job-title" title="Selected job">No job selected</span>
+    <span id="job-state" class="state-chip" data-state="">—</span>
+    <span id="queued-chip" class="badge badge-queued" hidden>queued</span>
+  </div>
+
+  <span id="conn" class="conn" data-conn="idle" role="status" aria-live="polite">
+    <span class="dot" aria-hidden="true"></span><span id="conn-text">idle</span>
+  </span>
+  <button id="btn-toggle-right" class="icon-btn" type="button" aria-label="Toggle details panel" aria-expanded="false" title="Details (Ctrl+D)">
+    <span class="glyph" aria-hidden="true">ⓘ</span>
+  </button>
+</header>
+
+<div id="app">
+
+  <!-- ─────────────── left drawer: job history ─────────────── -->
+  <aside id="drawer-left" class="drawer" aria-label="Job history">
+    <div class="drawer-head">
+      <h2>Jobs</h2>
+      <button id="btn-new" class="ghost-btn" type="button" title="Start a new scene (deselect)">+ New</button>
+    </div>
+    <ul id="job-list" class="job-list" role="listbox" aria-label="Jobs, newest first"></ul>
+    <p id="job-list-empty" class="drawer-empty">No jobs yet. Describe a scene below and press Start.</p>
+  </aside>
+
+  <!-- ─────────────── main stage ─────────────── -->
+  <main id="stage">
+    <div id="quota-banner" class="banner banner-quota" role="status" hidden>
+      <span class="glyph" aria-hidden="true">⏳</span>
+      <span id="quota-text">Waiting for the Claude quota to reset.</span>
+      <button id="btn-quota-resume" class="ghost-btn" type="button">Resume now</button>
+    </div>
+    <div id="error-banner" class="banner banner-error" role="alert" hidden>
+      <span class="glyph" aria-hidden="true">✕</span>
+      <span id="error-banner-text">The Loopwright server is not responding.</span>
+      <button id="btn-retry" class="ghost-btn" type="button">Retry</button>
+    </div>
+
+    <div id="viewport-wrap">
+      <div id="viewport" class="viewport" data-mode="empty">
+        <img id="viewport-frame" class="vp-media" alt="Latest rendered keyframe" hidden>
+        <video id="viewport-video" class="vp-media" loop muted playsinline hidden></video>
+
+        <p id="viewport-empty" class="vp-empty">
+          <span class="vp-empty-line">Describe an ambience. A quiet scene, hours long, that loops without a seam.</span>
+        </p>
+
+        <div id="vp-overlay" class="vp-overlay">
+          <div class="vp-overlay-row">
+            <span id="stage-chip" class="stage-chip" hidden></span>
+            <span id="progress-label" class="progress-label"></span>
+          </div>
+        </div>
+
+        <button id="btn-mute" class="icon-btn vp-mute" type="button" aria-label="Unmute preview" aria-pressed="true" hidden>
+          <span class="glyph" aria-hidden="true">🔇</span>
+        </button>
+
+        <div id="progress-track" class="progress-track" hidden>
+          <div id="progress-fill" class="progress-fill" role="progressbar" aria-label="Stage progress" aria-valuemin="0" aria-valuemax="100"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ─────────────── right drawer: details ─────────────── -->
+  <aside id="drawer-right" class="drawer" aria-label="Job details">
+    <div class="drawer-head">
+      <h2>Details</h2>
+      <span id="details-slug" class="mono dim"></span>
+    </div>
+    <div id="details" class="details">
+      <p class="drawer-empty">Select a job to see its spec, checks and LLM calls.</p>
+    </div>
+  </aside>
+</div>
+
+<!-- ─────────────── bottom bar ─────────────── -->
+<footer id="composer">
+  <div class="composer-inner">
+    <label class="sr-only" for="prompt">Prompt</label>
+    <textarea id="prompt" rows="1" spellcheck="false" autocomplete="off"
+      placeholder="A derelict orbital observatory, slow starfield drifting past the aperture…"></textarea>
+
+    <div class="composer-controls">
+      <label class="sr-only" for="purpose">Purpose</label>
+      <select id="purpose" title="Purpose">
+        <option value="auto">auto</option>
+        <option value="sleep">sleep</option>
+        <option value="focus">focus</option>
+        <option value="relax">relax</option>
+      </select>
+
+      <button id="btn-primary" class="btn btn-primary" type="button" disabled>Start</button>
+      <button id="btn-secondary" class="btn" type="button" hidden>Revise</button>
+      <button id="btn-stop" class="btn btn-danger" type="button" disabled title="Cancel the running stage">Stop</button>
+
+      <span class="composer-sep" aria-hidden="true"></span>
+
+      <button id="btn-save" class="btn" type="button" disabled aria-haspopup="dialog" aria-expanded="false" title="Approve and render the full video">Save video</button>
+      <button id="btn-upload" class="btn" type="button" disabled aria-haspopup="dialog" aria-expanded="false" hidden title="Upload to YouTube">Upload</button>
+    </div>
+  </div>
+
+  <!-- save-video popover -->
+  <div id="pop-save" class="popover" role="dialog" aria-label="Render the final video" aria-modal="false" hidden>
+    <div class="pop-head">Render final video</div>
+    <div id="save-idle">
+      <div class="field">
+        <span class="field-label">Duration</span>
+        <div id="hours-group" class="segmented" role="radiogroup" aria-label="Video duration in hours">
+          <button class="seg" type="button" role="radio" aria-checked="false" data-hours="1">1 h</button>
+          <button class="seg" type="button" role="radio" aria-checked="false" data-hours="3">3 h</button>
+          <button class="seg" type="button" role="radio" aria-checked="false" data-hours="8">8 h</button>
+          <button class="seg" type="button" role="radio" aria-checked="false" data-hours="10">10 h</button>
+        </div>
+      </div>
+      <p id="save-note" class="pop-note"></p>
+      <div class="pop-actions">
+        <button id="btn-save-cancel" class="btn" type="button">Cancel</button>
+        <button id="btn-save-go" class="btn btn-primary" type="button">Render</button>
+      </div>
+    </div>
+    <div id="save-progress" hidden>
+      <div class="pop-phase"><span id="save-phase">frames</span><span id="save-eta" class="dim mono"></span></div>
+      <div class="progress-track static"><div id="save-fill" class="progress-fill" role="progressbar" aria-label="Render progress" aria-valuemin="0" aria-valuemax="100"></div></div>
+      <p id="save-counts" class="pop-note mono"></p>
+    </div>
+    <div id="save-done" hidden>
+      <p class="pop-note ok">Render complete.</p>
+      <div class="pop-actions">
+        <button id="btn-show-path" class="btn" type="button">Show file path</button>
+        <a id="link-download" class="btn btn-primary" download>Download</a>
+      </div>
+      <p id="file-path" class="filepath mono" hidden></p>
+    </div>
+  </div>
+
+  <!-- upload popover -->
+  <div id="pop-upload" class="popover" role="dialog" aria-label="Upload to YouTube" aria-modal="false" hidden>
+    <div class="pop-head">Upload to YouTube</div>
+    <div class="field">
+      <label class="field-label" for="publish-at">Publish at</label>
+      <input id="publish-at" type="datetime-local">
+    </div>
+    <p id="upload-note" class="pop-note"></p>
+    <div class="pop-actions">
+      <button id="btn-upload-cancel" class="btn" type="button">Cancel</button>
+      <button id="btn-upload-go" class="btn btn-primary" type="button">Upload</button>
+    </div>
+    <p id="upload-result" class="pop-note" hidden></p>
+  </div>
+</footer>
+
+<div id="toasts" class="toasts" role="region" aria-label="Notifications" aria-live="polite"></div>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>

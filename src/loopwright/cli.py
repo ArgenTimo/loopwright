@@ -405,9 +405,36 @@ def upload(job: str, publish_at: str | None = None, as_json: JSON_OPT = False) -
 
 
 @app.command()
-def gc(older_than: str = "14d") -> None:
-    """Delete render/ of uploaded jobs older than the given age."""
-    _not_implemented("M7")
+def gc(
+    older_than: Annotated[str, typer.Option(help="Age such as 14d, 36h, 2w")] = "14d",
+    apply: Annotated[
+        bool, typer.Option("--apply", help="Actually delete (default: dry run)")
+    ] = False,
+    as_json: JSON_OPT = False,
+) -> None:
+    """Delete disposable output (render/, and preview/ of dead jobs) of finished old jobs."""
+    from loopwright.pipeline.gc import collect, parse_age
+
+    try:
+        age = parse_age(older_than)
+    except ValueError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(2) from None
+    result = collect(_db(), age, dry_run=not apply)
+    if as_json:
+        _emit(result.to_dict(), True)
+        return
+    if not result.candidates:
+        typer.echo(f"nothing to collect older than {older_than}")
+        return
+    total = sum(c.bytes for c in result.candidates)
+    for c in result.candidates:
+        dirs = ", ".join(d.name + "/" for d in c.dirs)
+        typer.echo(f"{c.job_id:<44} {c.state:<10} {c.bytes / 1e6:8.1f} MB  {dirs}")
+    verb = "freed" if apply else "would free"
+    typer.echo(f"{verb} {total / 1e6:.1f} MB across {len(result.candidates)} job(s)")
+    if not apply:
+        typer.echo("re-run with --apply to delete")
 
 
 @app.command()

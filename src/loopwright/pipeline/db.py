@@ -306,7 +306,7 @@ class Database:
             fields["flags"] = json.dumps(fields["flags"])
         if "state" in fields:
             fields["state"] = str(fields["state"])
-        fields["updated_at"] = utcnow()
+        fields.setdefault("updated_at", utcnow())  # an explicit value wins (backfills, imports)
         sets = ", ".join(f"{k} = ?" for k in fields)
         with self.tx() as c:
             c.execute(f"UPDATE jobs SET {sets} WHERE id = ?", (*fields.values(), job_id))

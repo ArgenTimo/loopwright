@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from loopwright.errors import LoopwrightError
+from loopwright.llm.bridge import LLMTurnsExhausted
 from loopwright.llm.contracts import AuthorReport
 from loopwright.pipeline import sandbox
 from loopwright.pipeline.context import RunContext
@@ -20,7 +21,7 @@ from loopwright.pipeline.states import JobState
 from loopwright.schema.spec import SceneSpec, validate_spec_file
 
 if TYPE_CHECKING:
-    from loopwright.llm.bridge import LLMResult
+    from loopwright.llm.bridge import LLMResult, LLMTurnsExhausted
 
 SCENE_CODE_FILES = ("scene/scene.py", "scene/effects_local.py")
 
@@ -146,7 +147,21 @@ def call_author(ctx: RunContext, role: str, **prompt_ctx: Any) -> AuthorReport:
     """
     flags = ctx.job().flags
     session = flags.get("author_session") if role == "scene_reviser" else None
-    result = call_sandboxed(ctx, role, resume_session=session, **prompt_ctx)
+    try:
+        result = call_sandboxed(ctx, role, resume_session=session, **prompt_ctx)
+    except LLMTurnsExhausted as exc:
+        # The role may have written a complete scene and only lost its closing JSON block. If the
+        # scene is on disk, accept it with a synthesised report and let CHECK judge the code —
+        # that is what CHECK is for. If it is not, the call really did fail (D-041).
+        scene = ctx.job_dir / "scene" / "scene.py"
+        if not scene.is_file():
+            raise StageError(f"{exc} and wrote no scene.py") from None
+        ctx.emit("llm", role=role, status="turns_exhausted", message=str(exc))
+        return AuthorReport(
+            status="ok",
+            files=[p.name for p in sorted((ctx.job_dir / "scene").glob("*.py"))],
+            notes=f"{exc}; the scene on disk is used and CHECK judges it",
+        )
     report = result.parsed
     if not isinstance(report, AuthorReport):
         raise StageError(f"{role} returned no AuthorReport")

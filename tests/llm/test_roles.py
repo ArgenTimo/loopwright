@@ -37,7 +37,7 @@ GOLDEN = REPO_ROOT / "examples" / "orbital_observatory"
 # §10.2, one row per role: (max_turns, output model, cwd). Tools are asserted separately.
 TABLE: dict[str, tuple[int, type, str]] = {
     "ideator": (3, IdeaList, "root"),
-    "spec_writer": (12, SceneSpec, "job"),
+    "spec_writer": (30, SceneSpec, "job"),  # raised after a live run ran out (D-041)
     "dedup_judge": (1, DedupVerdict, "job"),
     "scene_author": (60, AuthorReport, "job"),
     "scene_reviser": (40, AuthorReport, "job"),

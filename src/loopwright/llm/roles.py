@@ -109,7 +109,9 @@ def _role(
 
 ROLES: dict[Role, RoleDef] = {
     "ideator": _role("ideator", ("Read",), 3, IdeaList, cwd="root", short_timeout=True),
-    "spec_writer": _role("spec_writer", _SPEC_TOOLS, 12, SceneSpec),
+    # queries the effect catalogue, writes spec.json and iterates on `lw spec validate`; §10.2's
+    # 12 ran out on a real run with the file already written (D-041)
+    "spec_writer": _role("spec_writer", _SPEC_TOOLS, 30, SceneSpec),
     "dedup_judge": _role("dedup_judge", (), 1, DedupVerdict, short_timeout=True),
     "scene_author": _role("scene_author", _AUTHOR_TOOLS, 60, AuthorReport),
     "scene_reviser": _role("scene_reviser", _AUTHOR_TOOLS, 40, AuthorReport),

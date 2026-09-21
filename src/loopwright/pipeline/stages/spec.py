@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from loopwright.llm.bridge import LLMTurnsExhausted
 from loopwright.pipeline.context import RunContext
 from loopwright.pipeline.jobs import read_json, write_json_atomic
 from loopwright.pipeline.stages.common import Outcome, StageError, call_sandboxed, rel
@@ -77,23 +78,36 @@ def run(ctx: RunContext) -> Outcome:
     spec: SceneSpec | None = None
     if report_path.is_file() and spec_path.is_file():  # completed before a crash: reuse
         spec, _ = validate_spec_file(spec_path)
+    turns_exhausted: str | None = None
     if spec is None:
         ctx.progress(NAME, 0, 2, label="spec_writer")
-        result = call_sandboxed(
-            ctx,
-            "spec_writer",
-            user_prompt=job.prompt,
-            purpose=requested_purpose or "auto",
-            hours=requested_hours or "auto",
-            neighbours=_nearest(ctx, job.prompt),
-        )
+        result = None
+        try:
+            result = call_sandboxed(
+                ctx,
+                "spec_writer",
+                user_prompt=job.prompt,
+                purpose=requested_purpose or "auto",
+                hours=requested_hours or "auto",
+                neighbours=_nearest(ctx, job.prompt),
+            )
+        except LLMTurnsExhausted as exc:
+            # The role may have written a perfectly good spec.json and only lost the closing JSON
+            # block. Judge it by what is on disk, not by how the conversation ended (D-041).
+            turns_exhausted = str(exc)
+            ctx.emit("llm", role="spec_writer", status="turns_exhausted", message=turns_exhausted)
         ctx.check_cancel()
         spec, errors = validate_spec_file(spec_path) if spec_path.is_file() else (None, [])
-        if spec is None and isinstance(result.parsed, SceneSpec):
+        if spec is None and result is not None and isinstance(result.parsed, SceneSpec):
             # The file is missing/invalid but the final answer validated: the answer wins.
             write_json_atomic(spec_path, result.parsed.model_dump(mode="json"))
             spec, errors = validate_spec_file(spec_path)
         if spec is None:
+            if turns_exhausted is not None:
+                raise StageError(
+                    f"{turns_exhausted} and left no valid spec.json: "
+                    + "; ".join(errors[:5] or ["the file was never written"])
+                ) from None
             raise StageError("spec_writer produced no valid spec.json: " + "; ".join(errors[:5]))
     ctx.progress(NAME, 1, 2, label="validate")
 

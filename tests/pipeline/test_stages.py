@@ -4,11 +4,17 @@ metadata, V14 reporting."""
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
+import pytest
 from tests.pipeline.conftest import BAD_AUDIO_MARKER, FORCE_BAD_AUDIO
 
 from loopwright.pipeline.runner import run_job
+from loopwright.pipeline.stages.common import StageError
+from loopwright.pipeline.states import JobState
 from loopwright.schema.spec import validate_spec_file
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 # ------------------------------------------------------------------------------------ SPEC
@@ -204,3 +210,73 @@ def test_metadata_lands_in_spec_publish_metadata_json_and_job_title(pipe, fast_h
     assert pipe.db.get_job(job_id).title == spec.publish.title
     prompt = next(c for c in pipe.claude.calls() if c["role"] == "metadata_writer")["prompt"]
     assert str(jd / "preview" / "contact.png") in prompt
+
+
+class TestTurnsExhaustedIsRecoverable:
+    """A role that ran out of turns may already have written its real output (D-041).
+
+    The closing JSON block is how the model reports; the file on disk is the actual work. Judging
+    the stage by the conversation instead of the artefact threw away a valid spec and a valid
+    scene on two separate live runs.
+    """
+
+    def test_spec_written_before_the_turns_ran_out_is_accepted(self, pipe, monkeypatch) -> None:
+        from loopwright.llm.bridge import LLMTurnsExhausted
+        from loopwright.pipeline.stages import spec as spec_stage
+
+        job_id = pipe.new_job()
+        job_dir = pipe.job_dir(job_id)
+        golden = json.loads((REPO_ROOT / "examples/orbital_observatory/spec.json").read_text())
+        golden["slug"] = "written-before-the-cutoff"
+
+        def write_then_run_out(ctx, role, **kw):
+            (job_dir / "spec.json").write_text(json.dumps(golden))
+            raise LLMTurnsExhausted("spec_writer: ran out of turns (max_turns=30) before answering")
+
+        monkeypatch.setattr(spec_stage, "call_sandboxed", write_then_run_out)
+        outcome = spec_stage.run(pipe.ctx(job_id))
+
+        assert outcome.next is JobState.DEDUP, outcome.error
+        # the stage returns the fields; the runner commits them, so assert on the outcome
+        assert outcome.fields.get("slug") == "written-before-the-cutoff"
+        assert validate_spec_file(job_dir / "spec.json")[0] is not None
+        kinds = [(e.kind, e.detail.get("status")) for e in pipe.db.events(job_id)]
+        assert ("llm", "turns_exhausted") in kinds  # recorded, not hidden
+
+    def test_no_spec_on_disk_still_fails(self, pipe, monkeypatch) -> None:
+        from loopwright.llm.bridge import LLMTurnsExhausted
+        from loopwright.pipeline.stages import spec as spec_stage
+
+        job_id = pipe.new_job()
+
+        def just_run_out(ctx, role, **kw):
+            raise LLMTurnsExhausted("spec_writer: ran out of turns (max_turns=30) before answering")
+
+        monkeypatch.setattr(spec_stage, "call_sandboxed", just_run_out)
+        with pytest.raises(StageError, match="ran out of turns"):
+            spec_stage.run(pipe.ctx(job_id))
+
+    def test_a_scene_written_before_the_turns_ran_out_is_handed_to_check(
+        self, pipe, monkeypatch
+    ) -> None:
+        from loopwright.llm.bridge import LLMTurnsExhausted
+        from loopwright.pipeline.stages import common
+
+        job_id = pipe.new_job()
+        job_dir = pipe.job_dir(job_id)
+        (job_dir / "spec.json").write_text(
+            (REPO_ROOT / "examples/orbital_observatory/spec.json").read_text()
+        )
+        (job_dir / "scene").mkdir(exist_ok=True)
+        (job_dir / "scene" / "scene.py").write_text("def build(spec, sc):\n    return []\n")
+
+        def run_out(ctx, role, **kw):
+            raise LLMTurnsExhausted(
+                "scene_author: ran out of turns (max_turns=60) before answering"
+            )
+
+        monkeypatch.setattr(common, "call_sandboxed", run_out)
+        report = common.call_author(pipe.ctx(job_id), "scene_author")
+
+        assert report.status == "ok" and "scene.py" in report.files
+        assert "ran out of turns" in report.notes  # CHECK now judges the code, as it should

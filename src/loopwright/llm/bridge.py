@@ -55,6 +55,15 @@ class LLMTimeout(LoopwrightError):
     """The CLI exceeded the call's hard timeout; its process group was killed."""
 
 
+class LLMTurnsExhausted(LoopwrightError):
+    """The model hit ``--max-turns`` before giving its final answer (D-041).
+
+    Recoverable by design: the role may already have written its real output (a spec, a scene) to
+    disk and only lost the closing JSON block, so a stage that can verify its own output on disk
+    should accept it instead of failing the job.
+    """
+
+
 class LLMProcessError(LoopwrightError):
     """The CLI failed (non-zero exit, error result, unparseable output) for a non-quota reason."""
 
@@ -481,6 +490,11 @@ def _attempt(
             finish("quota", detail)
             raise QuotaExceeded(f"{call.role}: {detail}", retry_after_s=retry_after)
         subtype = obj.get("subtype") if obj else None
+        if subtype == "error_max_turns":
+            finish("turns_exhausted", detail)
+            raise LLMTurnsExhausted(
+                f"{call.role}: ran out of turns (max_turns={call.max_turns}) before answering"
+            )
         finish("error", detail)
         raise LLMProcessError(
             f"{call.role}: claude failed (exit {rc}, subtype {subtype}): {detail}"
@@ -593,6 +607,7 @@ __all__ = [
     "LLMProcessError",
     "LLMResult",
     "LLMTimeout",
+    "LLMTurnsExhausted",
     "Role",
     "build_argv",
     "build_env",

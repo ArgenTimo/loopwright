@@ -515,7 +515,7 @@ Implementation requirements:
 | Role | Input | Output model | Tools | max_turns |
 |---|---|---|---|---|
 | `ideator` | registry summary, season/purpose hints, N | `IdeaList` | Read | 3 |
-| `spec_writer` | user prompt, SCENE_AUTHORING.md §3/§4/§11, effect catalog JSON, nearest registry items | `SceneSpec` | Read, Write, Edit (it must create `spec.json`), Bash(`lw effects list:*`, `lw assets search:*`, `lw spec validate:*`) | 12 |
+| `spec_writer` | user prompt, SCENE_AUTHORING.md §3/§4/§11, effect catalog JSON, nearest registry items | `SceneSpec` | Read, Write, Edit (it must create `spec.json`), Bash(`lw effects list:*`, `lw assets search:*`, `lw spec validate:*`) | 30 (D-041) |
 | `dedup_judge` | candidate dedup_text + top-5 neighbors | `DedupVerdict {duplicate: bool, nearest_slug, reason}` | none | 1 |
 | `scene_author` | spec.json, SCENE_AUTHORING.md (full), golden example path | `AuthorReport` | Read, Write, Edit, Glob, Grep, Bash(`lw preview*`, `lw check*`, `lw effects list*`, `lw assets search*`, `lw assets fetch*`, `python -m pytest jobs/*`) | 60 |
 | `scene_reviser` | same + latest `critique_N.json` / `audio_qc.json` | `AuthorReport` | same as author | 40 |

@@ -1,0 +1,68 @@
+{
+  "embedder": "hashing-v1",
+  "review_threshold": 0.7,
+  "requested": 6,
+  "kept": [
+    {
+      "prompt": "A night train window seat in early autumn; harvested fields and dark hedgerows drift past under low mist and a pale moon. Steady wheel rumble and soft carriage creaks.",
+      "purpose": "sleep",
+      "dedup_text": "purpose=sleep; viewpoint=train carriage window; setting=autumn farmland; primary_motion=slow scrolling fields; weather=ground mist; time=deep night; soundscape=steady wheel rumble and soft carriage creaks",
+      "kept": true,
+      "drop_reason": null,
+      "nearest_slug": null,
+      "nearest_score": null,
+      "job_id": null
+    },
+    {
+      "prompt": "An attic dormer window before dawn, rain streaking the glass while low cloud slides over wet rooftops. Soft rain on the pane and slow gutter drips.",
+      "purpose": "sleep",
+      "dedup_text": "purpose=sleep; viewpoint=attic dormer window; setting=old town rooftops; primary_motion=drifting low cloud; weather=steady light rain; time=before dawn; soundscape=soft rain on glass and slow gutter drips",
+      "kept": true,
+      "drop_reason": null,
+      "nearest_slug": null,
+      "nearest_score": null,
+      "job_id": null
+    },
+    {
+      "prompt": "A forest fire lookout tower at blue hour; fog pours slowly over ridge after ridge of turning trees. Wind around the cabin and a rare distant owl.",
+      "purpose": "focus",
+      "dedup_text": "purpose=focus; viewpoint=lookout tower cabin window; setting=forested ridges; primary_motion=fog pouring over ridges; weather=fog; time=blue hour; soundscape=steady wind and rare distant owl",
+      "kept": true,
+      "drop_reason": null,
+      "nearest_slug": null,
+      "nearest_score": null,
+      "job_id": null
+    },
+    {
+      "prompt": "A cave mouth behind a thin waterfall on an autumn morning; the falling water veils the yellow forest outside while light shafts reach across the wet stone.",
+      "purpose": "focus",
+      "dedup_text": "purpose=focus; viewpoint=cave mouth behind waterfall; setting=autumn forest gorge; primary_motion=falling sheet of water; weather=none; time=morning; soundscape=steady water wash and sparse stone drips",
+      "kept": true,
+      "drop_reason": null,
+      "nearest_slug": null,
+      "nearest_score": null,
+      "job_id": null
+    },
+    {
+      "prompt": "An old boathouse doorway on a still lake at golden hour; fallen leaves drift slowly across the water and the reflections sway. Water lapping at the pilings and light wind in the reeds.",
+      "purpose": "relax",
+      "dedup_text": "purpose=relax; viewpoint=boathouse doorway; setting=quiet lake shore; primary_motion=leaves drifting on water; weather=clear; time=golden hour; soundscape=lapping water and light wind in reeds",
+      "kept": true,
+      "drop_reason": null,
+      "nearest_slug": null,
+      "nearest_score": null,
+      "job_id": null
+    },
+    {
+      "prompt": "A tent flap open on a heather moor in late afternoon; cloud shadows crawl across the hills while the grass bends in the wind. Wind over the moor and a small fire ticking at the edge of the frame.",
+      "purpose": "relax",
+      "dedup_text": "purpose=relax; viewpoint=tent flap opening; setting=open heather moor; primary_motion=cloud shadows crossing hills; weather=broken cloud; time=late afternoon; soundscape=open wind and small fire crackle",
+      "kept": true,
+      "drop_reason": null,
+      "nearest_slug": null,
+      "nearest_score": null,
+      "job_id": null
+    }
+  ],
+  "dropped": []
+}

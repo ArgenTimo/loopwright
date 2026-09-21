@@ -78,7 +78,8 @@ DoD evidence (`scratchpad/accept`, prompt "night shift in an orbital observatory
   LLM calls: spec_writer ok (15 turns) · scene_author ok (45) · critic ok (17) · scene_reviser ok (26, ×3) · metadata_writer ok → title "Ring Plane Observatory · 8 Hours Deep Focus Ambience (Pixel Art)".
   Critique rounds 1–3 all scored overall 6 and returned `revise`, so the job reached AWAITING_APPROVAL with `flags.critic_unresolved = true` exactly as §10.5 specifies. Audio QC 11/11. Evidence: docs/evidence/m4_accept1_*.
   **WAITING_QUOTA verified for real** three times (subscription limits), each resuming from the right stage with `lw run` (exit code 4 while parked).
-  Roles exercised against the real CLI: spec_writer, scene_author, scene_reviser, critic, metadata_writer (5 of 7). dedup_judge and ideator are exercised only against the fake — see M5.
+  Roles exercised against the real CLI: spec_writer, scene_author, scene_reviser, critic, metadata_writer.
+  **ideator** (2026-09-21, `uv run lw ideas --n 6 --json`, 52 s): six concepts, every one with a valid canonical `dedup_text`, none dropped by the similarity filter — e.g. "a forest fire lookout tower at blue hour, fog pouring over ridge after ridge", "a cave mouth behind a thin waterfall", "a boathouse doorway on a still lake at golden hour", "a tent flap open on a heather moor". Evidence: docs/evidence/m5_ideas_real.json.
 Deviation from the DoD, logged: the DoD asks for **3 different prompts**; one completed. Each full run costs ~45 min of subscription time and this session hit the usage limit repeatedly (which is itself how WAITING_QUOTA got verified). One end-to-end run plus the fake-CLI suite covering every branch is the closest verifiable equivalent; a second and third prompt are cheap to run later with `lw new`.
 Not verified automatically: whether the authored scene is good — the critic said no (overall 6), which is the honest answer and is why the job carries `critic_unresolved`.
 

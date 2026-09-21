@@ -42,6 +42,19 @@ def dedup(
 GOLDEN_TEXT = dedup()
 
 
+@pytest.fixture(autouse=True)
+def _pin_the_embedder(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every registry test runs against `hashing-v1`, the embedder its numbers were calibrated for.
+
+    `get_embedder` prefers sentence-transformers when the optional `dedup` extra is installed, and
+    the two embedders disagree by design (semantic vs literal), with different thresholds. Without
+    this pin, the whole registry suite passes or fails depending on whether someone ran
+    `uv sync --extra dedup` — the result would measure the environment, not the code. The
+    sentence-transformers path has its own tests that skip when it is absent.
+    """
+    monkeypatch.setenv("LW_DEDUP_MODEL", "hashing")
+
+
 @pytest.fixture
 def embedder() -> HashingEmbedder:
     return HashingEmbedder()

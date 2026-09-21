@@ -190,3 +190,55 @@ def test_sentence_transformer_embedder_real_model() -> None:
     assert v.shape == (2, emb.dim) and v.dtype == np.float32
     np.testing.assert_allclose(np.linalg.norm(v, axis=1), 1.0, atol=1e-4)
     assert emb.name.startswith("st:")
+
+
+@pytest.mark.skipif(not sentence_transformers_available(), reason="needs `uv sync --extra dedup`")
+class TestSentenceTransformerPath:
+    """The documented default embedder (§13). Skipped when the optional extra is absent.
+
+    These assertions are what the hashing fallback cannot do: judge *meaning*. On the live
+    acceptance runs the fallback scored two genuinely identical concepts at 0.597 and would have
+    let the duplicate through; MiniLM scores them 0.930 and rejects (D-042).
+    """
+
+    HUT = (
+        "purpose=sleep; viewpoint=mountain hut window; setting=small hut on a forested mountain "
+        "slope; primary_motion=slow moonlight break drifting over the ridge; weather=steady rain; "
+        "time=deep night; soundscape=rain wash on the roof, drips on glass, low wind"
+    )
+    SAME_IDEA_OTHER_WORDS = (
+        "purpose=sleep; viewpoint=timber cabin window; setting=wooden cabin high on a pine ridge; "
+        "primary_motion=slow cloud drifting through the valley; weather=steady rain; "
+        "time=deep night; soundscape=rain on the roof, wind in the conifers, stove crackle"
+    )
+    UNRELATED = (
+        "purpose=focus; viewpoint=orbital station viewport; setting=low planetary orbit; "
+        "primary_motion=slow planet rotation; weather=none; time=station night; "
+        "soundscape=life support hum"
+    )
+
+    @pytest.fixture(scope="class")
+    def st(self):
+        from loopwright.registry.embed import SentenceTransformerEmbedder
+
+        emb = SentenceTransformerEmbedder("sentence-transformers/all-MiniLM-L6-v2")
+        emb.load()
+        return emb
+
+    def test_meaning_beats_wording(self, st) -> None:
+        cfg = Config()
+        v = st.encode([self.HUT, self.SAME_IDEA_OTHER_WORDS, self.UNRELATED])
+        same = float(v[0] @ v[1])
+        other = float(v[0] @ v[2])
+        assert same >= cfg.dedup.reject, f"a reworded duplicate must be rejected, got {same:.3f}"
+        assert other < cfg.dedup.review, f"an unrelated concept must pass, got {other:.3f}"
+        # and the fallback genuinely cannot do this — the reason the extra is worth installing
+        hashed = HashingEmbedder().encode([self.HUT, self.SAME_IDEA_OTHER_WORDS])
+        assert float(hashed[0] @ hashed[1]) < same
+
+    def test_rows_are_unit_length_and_deterministic(self, st) -> None:
+        a = st.encode([self.HUT, self.UNRELATED])
+        b = st.encode([self.HUT, self.UNRELATED])
+        assert a.dtype == np.float32 and a.shape == (2, st.dim)
+        assert np.allclose(np.linalg.norm(a, axis=1), 1.0, atol=1e-5)
+        assert np.array_equal(a, b)

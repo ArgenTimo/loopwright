@@ -20,6 +20,7 @@ import hashlib
 import importlib.util
 import itertools
 import math
+import os
 import re
 from collections import Counter
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
@@ -274,8 +275,16 @@ _HASHING_ALIASES = frozenset({"hashing", "hash", HASHING_NAME})
 
 def get_embedder(cfg: Config | None = None) -> Embedder:
     """The configured sentence-transformers model when it is installed and loads, otherwise the
-    hashing fallback. ``[dedup] model = "hashing"`` forces the fallback."""
-    model = cfg.dedup.model if cfg is not None else "sentence-transformers/all-MiniLM-L6-v2"
+    hashing fallback.
+
+    ``[dedup] model = "hashing"`` forces the fallback, and ``LW_DEDUP_MODEL`` overrides the config
+    (tests pin themselves to the embedder their thresholds were calibrated for, and it lets anyone
+    reproduce the fallback's behaviour without editing ``loopwright.toml``).
+    """
+    env = os.environ.get("LW_DEDUP_MODEL")
+    model = env or (
+        cfg.dedup.model if cfg is not None else "sentence-transformers/all-MiniLM-L6-v2"
+    )
     if model.strip().lower() in _HASHING_ALIASES:
         log.info("dedup embedder: %s (configured)", HASHING_NAME)
         return HashingEmbedder()

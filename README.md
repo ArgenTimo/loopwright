@@ -28,7 +28,11 @@ subscription through `claude -p`. A machine with 8+ cores and ~20 GB free disk i
 
 ```bash
 uv run lw ui                 # http://127.0.0.1:8765, bound to localhost only
+uv run lw ui --port 8801     # if something else already owns 8765
 ```
+
+If the port is taken, Loopwright says so and names the program holding it rather than starting
+and sending you to someone else's page.
 
 Type a prompt, pick a purpose (auto / sleep / focus / relax) and press Start. The scene fills the
 window as it is built; the stage chip shows where the pipeline is (SPEC → DEDUP → AUTHOR → CHECK →

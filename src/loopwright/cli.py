@@ -533,6 +533,41 @@ def gc(
         typer.echo("re-run with --apply to delete")
 
 
+def _port_holder(port: int) -> str | None:
+    """``None`` when ``port`` is free on 127.0.0.1, else a short description of who holds it."""
+    import socket
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            probe.bind(("127.0.0.1", port))
+        except OSError:
+            pass
+        else:
+            return None
+    name = _port_process(port)
+    return f" by {name}" if name else ""
+
+
+def _port_process(port: int) -> str | None:
+    """Best-effort name of the process listening on ``port`` (Linux; None when unknown)."""
+    import contextlib
+    import subprocess
+
+    with contextlib.suppress(OSError, subprocess.SubprocessError):
+        out = subprocess.run(
+            ["ss", "-ltnp", f"sport = :{port}"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        ).stdout
+        for line in out.splitlines()[1:]:
+            if "users:" in line:
+                return line.split('users:(("', 1)[1].split('"', 1)[0]
+    return None
+
+
 @app.command()
 def ui(
     port: int | None = None,
@@ -552,11 +587,27 @@ def ui(
     cfg = load_config()
     chosen = port or cfg.ui.port
     url = f"http://127.0.0.1:{chosen}"
+    # Claim the port before announcing the URL: another program may already own it, and printing
+    # its address as ours sends the human to somebody else's page (this happened — a neighbouring
+    # project was serving 8765).
+    holder = _port_holder(chosen)
+    if holder is not None:
+        typer.echo(
+            f"port {chosen} is already in use{holder}. "
+            f"Start Loopwright somewhere else, e.g. `lw ui --port {chosen + 1}`, "
+            f"or change [ui] port in loopwright.toml.",
+            err=True,
+        )
+        raise typer.Exit(1)
     typer.echo(f"Loopwright UI on {url}  (Ctrl-C to stop; the pipeline worker runs in-process)")
     if open_browser:
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     # 127.0.0.1 only: single local user, no authentication (§21.5)
-    uvicorn.run(create_app(cfg=cfg), host="127.0.0.1", port=chosen, log_level="warning")
+    try:
+        uvicorn.run(create_app(cfg=cfg), host="127.0.0.1", port=chosen, log_level="warning")
+    except OSError as exc:  # lost a race for the port between the check and the bind
+        typer.echo(f"could not serve on {url}: {exc}", err=True)
+        raise typer.Exit(1) from None
 
 
 # ------------------------------------------------------------------------------------- effects

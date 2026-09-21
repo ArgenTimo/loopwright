@@ -368,3 +368,36 @@ def test_journey_create_events_preview_revise_stop_resume_render_download(
     assert r.content == (ui.pipe.job_dir(job_id) / "render" / "final.mp4").read_bytes()
     assert not list(ui.pipe.job_dir(job_id).rglob("*.part"))
     assert ui.job(job_id)["has_final"] is True
+
+
+class TestPortInUse:
+    """`lw ui` must claim the port before it announces the URL.
+
+    A neighbouring project was serving 127.0.0.1:8765 on the developer's machine. The command
+    printed "Loopwright UI on http://127.0.0.1:8765", sending the human to somebody else's page,
+    and only then died with a raw errno from uvicorn.
+    """
+
+    def test_a_busy_port_is_refused_by_name_before_any_url_is_printed(self, cli_runner) -> None:
+        import socket
+
+        from loopwright.cli import app
+
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as held:
+            held.bind(("127.0.0.1", 0))
+            held.listen(1)
+            port = held.getsockname()[1]
+            result = cli_runner.invoke(app, ["ui", "--port", str(port)])
+
+        assert result.exit_code == 1
+        assert f"port {port} is already in use" in result.output
+        assert f"--port {port + 1}" in result.output  # tells the human what to do instead
+        assert "Loopwright UI on" not in result.output  # never claims a URL it does not own
+
+    def test_a_free_port_is_accepted(self, monkeypatch) -> None:
+        from loopwright.cli import _port_holder
+
+        with __import__("socket").socket() as s:
+            s.bind(("127.0.0.1", 0))
+            free = s.getsockname()[1]
+        assert _port_holder(free) is None

@@ -11,6 +11,7 @@ Decision order (cheapest first; the job's own registry entry is never a neighbou
 
 from __future__ import annotations
 
+import os
 import threading
 from typing import TYPE_CHECKING, Any
 
@@ -56,8 +57,13 @@ class DedupDecision(BaseModel):
 
 
 def cached_embedder(cfg: Config) -> Embedder:
-    """One embedder per configured model per process (loading a real model takes seconds)."""
-    key = cfg.dedup.model
+    """One embedder per *resolved* model per process (loading a real model takes seconds).
+
+    The key includes ``LW_DEDUP_MODEL``, which overrides the config: keying on the config alone
+    handed back whichever embedder happened to be cached first, so a process that had already
+    loaded MiniLM kept using it even when asked for the fallback.
+    """
+    key = os.environ.get("LW_DEDUP_MODEL") or cfg.dedup.model
     with _embedders_lock:
         emb = _embedders.get(key)
         if emb is None:

@@ -1,0 +1,218 @@
+{
+  "spec_version": "1",
+  "slug": "mountain-hut-rain-window",
+  "purpose": "sleep",
+  "concept": "Inside a small timber hut high on a forested mountain slope on a rainy night. Rain beads and slides down the window while cloud drifts across the ridge and a thin break of moonlight moves over the pines; a low lamp behind you warms the wooden frame.",
+  "viewpoint": "mountain hut window",
+  "setting": "small hut on a forested mountain slope",
+  "time_of_day": "deep night",
+  "weather": "steady rain",
+  "mood": [
+    "sheltered",
+    "drowsy",
+    "hushed"
+  ],
+  "duration_hours": 8,
+  "seed": 615238,
+  "render": {
+    "base_w": 480,
+    "base_h": 270,
+    "scale": 8,
+    "fps": 12,
+    "loop_seconds": 120,
+    "dither_strength": 0.28
+  },
+  "aperture": {
+    "shape": "rounded_rect",
+    "bbox": [
+      58,
+      30,
+      386,
+      222
+    ],
+    "corner_radius": 3
+  },
+  "palette": {
+    "name": "rain-hut-night",
+    "ramps": {
+      "sky": [
+        "#0c101c",
+        "#141a2a",
+        "#1d2539",
+        "#28324a"
+      ],
+      "fog": [
+        "#1b2233",
+        "#2a3347",
+        "#3d485e",
+        "#55617a"
+      ],
+      "shaft": [
+        "#3a4660",
+        "#65759a",
+        "#9fb0cf",
+        "#d8e2f2"
+      ],
+      "ridge": [
+        "#0e131e",
+        "#161d2b",
+        "#222c3e",
+        "#33405a"
+      ],
+      "rain": [
+        "#2a3648",
+        "#425067",
+        "#6f809c"
+      ],
+      "glass": [
+        "#1a2330",
+        "#33445c",
+        "#93a6c2"
+      ],
+      "hull": [
+        "#100d0c",
+        "#1c1613",
+        "#332417",
+        "#5b3d21",
+        "#8d6334"
+      ]
+    }
+  },
+  "layers_plan": [
+    {
+      "name": "night_sky",
+      "stack": "EXTERIOR_FAR",
+      "effect": "sky_gradient",
+      "role": "static",
+      "note": "ramp sky, stops [0.1, 0.75], dithered overcast"
+    },
+    {
+      "name": "cloud_deck",
+      "stack": "EXTERIOR_MID",
+      "effect": "fog_band",
+      "role": "secondary",
+      "note": "ramp fog, y_range [30, 122], density 0.45, scale 2.0, drift_cycles 1"
+    },
+    {
+      "name": "moon_break",
+      "stack": "EXTERIOR_MID",
+      "effect": "light_shafts",
+      "role": "primary",
+      "note": "ramp shaft, focal moonlight break in the right third: count 3, x_range [248, 322], y_top 34, length_px 120, width_px 18, angle_deg 12, steps 3, strength 0.3, pulse_cycles 1, sway_px 0; use ADD or SCREEN blend"
+    },
+    {
+      "name": "far_ridge",
+      "stack": "EXTERIOR_MID",
+      "effect": "silhouette_band",
+      "role": "static",
+      "note": "ramp ridge (passed instead of the hull default), mountains, y_base 152, height 54, tile_w 640, cycles 0, color_index 2, edge_index 3 for a faint moonlit crest"
+    },
+    {
+      "name": "valley_mist",
+      "stack": "EXTERIOR_NEAR",
+      "effect": "fog_band",
+      "role": "secondary",
+      "note": "ramp fog, y_range [146, 192], density 0.35, scale 1.0, drift_cycles 2"
+    },
+    {
+      "name": "near_pines",
+      "stack": "EXTERIOR_NEAR",
+      "effect": "silhouette_band",
+      "role": "static",
+      "note": "ramp ridge (passed instead of the hull default), forest, y_base 198, height 28, tile_w 480, cycles 0, color_index 0 — darkest exterior plane"
+    },
+    {
+      "name": "rain",
+      "stack": "EXTERIOR_NEAR",
+      "effect": "rain_streaks",
+      "role": "micro",
+      "note": "ramp rain, density 0.0028, angle_deg 14, speed_cycles 16, length_px 5, layers 2, color_index -1"
+    },
+    {
+      "name": "window_drops",
+      "stack": "GLASS",
+      "effect": "glass_droplets",
+      "role": "micro",
+      "note": "ramp glass, count 22, lifetime_frames 360 (divides N=1440), trails true, max_size 3, slide_px 18"
+    },
+    {
+      "name": "window_frame",
+      "stack": "INTERIOR",
+      "effect": "aperture_frame",
+      "role": "static",
+      "note": "ramp hull, thickness 12, bevel_steps 3, mullions 2, mullion_w 3, rivets false"
+    },
+    {
+      "name": "lamp_glow",
+      "stack": "INTERIOR",
+      "effect": "light_spill",
+      "role": "micro",
+      "note": "ramp None so hull_ramp hull paints lit timber, strength 0.75, falloff_px 26, steps 3, inner_px 12 (= frame thickness), pulse_cycles 1, source_layer None"
+    },
+    {
+      "name": "sill",
+      "stack": "INTERIOR",
+      "effect": "interior_silhouettes",
+      "role": "static",
+      "note": "ramp hull, preset sill, region [40, 216, 410, 270], color_index 0, rim_ramp hull, rim_index 3 — warm lamp rim on the board"
+    },
+    {
+      "name": "vignette",
+      "stack": "POST",
+      "effect": "vignette",
+      "role": "static",
+      "note": "strength 0.32, ellipse"
+    }
+  ],
+  "audio": {
+    "target_lufs": -21.0,
+    "layers": [
+      {
+        "name": "roof_rain",
+        "kind": "bed",
+        "description": "filtered brown noise rain wash on the roof, rolled off above 8 kHz, very slow level breathing"
+      },
+      {
+        "name": "glass_drips",
+        "kind": "texture",
+        "description": "granular soft drips and runs on the window glass, pitch varied so no drip repeats"
+      },
+      {
+        "name": "eaves_wind",
+        "kind": "texture",
+        "description": "quiet low granular wind moving around the eaves"
+      },
+      {
+        "name": "stove_embers",
+        "kind": "texture",
+        "description": "distant faint ember crackle from the stove behind the viewer"
+      },
+      {
+        "name": "timber_creaks",
+        "kind": "events",
+        "description": "rare quiet wooden beam creaks, min_gap 75 s, about 14 dB under the bed"
+      }
+    ]
+  },
+  "dedup_text": "purpose=sleep; viewpoint=mountain hut window; setting=small hut on a forested mountain slope; primary_motion=slow moonlight break drifting over the ridge; weather=steady rain; time=deep night; soundscape=rain wash on the roof, drips on glass, low wind, rare timber creaks",
+  "publish": {
+    "title": "Mountain Hut Window in the Rain · 8 Hours Sleep Ambience (Pixel Art)",
+    "description": "Deep night in a small timber hut high on a forested mountain slope. Rain beads and slides down the window while cloud drifts along the ridge, a thin break of moonlight moves over the pines, and a low lamp warms the wooden frame behind you.\n\nWhat you'll hear: steady rain on the roof, soft drips and runs on the glass, quiet wind around the eaves, faint ember crackle, rare wooden beam creaks.\n\nGood for falling asleep, drifting back off at night, or a quiet evening indoors.\n\nScene procedurally generated with code; soundscape built from procedural synthesis and CC0 field recordings.\n\n#pixelart #sleepambience #rainsounds #cabin #mountains",
+    "tags": [
+      "pixel art",
+      "ambience",
+      "sleep ambience",
+      "8 hours",
+      "rain sounds",
+      "rain on window",
+      "mountain cabin",
+      "wooden hut",
+      "forest night",
+      "cozy rain",
+      "night rain",
+      "sleep sounds",
+      "rainy night"
+    ],
+    "thumbnail_phase": 0.25
+  }
+}

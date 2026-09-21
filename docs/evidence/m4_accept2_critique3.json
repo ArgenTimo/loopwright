@@ -1,0 +1,60 @@
+{
+  "scores": {
+    "composition": 6,
+    "readability": 7,
+    "palette": 6,
+    "motion_calm": 5,
+    "pixel_integrity": 7,
+    "concept_fidelity": 6,
+    "atmosphere": 6
+  },
+  "overall": 6,
+  "issues": [
+    {
+      "id": "C3-1",
+      "area": "motion",
+      "severity": "major",
+      "description": "motion.png rows 1 and 3 (phase 0.00 and 0.50): the heat map shows a long, saturated red/white band along the whole length of the light shafts — the brightest element in the frame changes strongly over just half a second, while rows 2 and 4 are almost quiet. Across contact.png the beams also swing horizontally by roughly 20-30 px per 1/8 loop (compare key_0, key_2, key_5). For purpose sleep the single primary motion is both too bright and too fast-changing, and the brightness swing reads as a luminance pulse on near-white pixels.",
+      "fix_hint": "Layer `moon_break` (light_shafts): drop `strength` from 0.3 to ~0.15 and cap the shaft ramp at index 2 (`#9fb0cf`) instead of the `#d8e2f2` top stop so the pulse cannot swing near-white; if the beams are being swept, reduce the sweep to <= 8 px total and keep `pulse_cycles` at 1 with a shallower depth."
+    },
+    {
+      "id": "C3-2",
+      "area": "composition",
+      "severity": "major",
+      "description": "key_0/key_2/key_5, middle band of the aperture: the ridge reads as one flat, pale blue-grey mass that is brighter and higher in contrast than the sky above it and than everything except the beams. `far_ridge`, the second mountain shape and `valley_mist` share almost the same value, so the far plane has the most contrast in the scene and atmospheric depth is inverted — only two readable planes (pale mass, black forest) instead of three.",
+      "fix_hint": "Layer `far_ridge` (silhouette_band): use `ridge` color_index 1 with edge_index 2 so the far crest sits darker than the mist; layer `valley_mist` (fog_band): drop `density` from 0.35 to ~0.22 and use the lower `fog` entries, so mist separates in value from the ridge body instead of fusing with it."
+    },
+    {
+      "id": "C3-3",
+      "area": "concept",
+      "severity": "major",
+      "description": "key_0 and key_5, glass area: the spec concept is rain beading and sliding down the window, but the droplets render as ~15-20 isolated 2-3 px bright diamonds scattered evenly over the whole pane (including over the near-black forest band), with no readable trails or runs; rain_streaks are also very sparse and faint. At contact.png thumbnail size the scene reads as 'searchlights over a ridge', not 'rainy window'.",
+      "fix_hint": "Layer `window_drops` (glass_droplets): raise `count` to ~34, set `trails=true` with `slide_px` ~24 and use `glass` color_index 1 for the drop body with index 2 only on the highlight pixel, so drops read as streaks on glass rather than white specks; layer `rain` (rain_streaks): raise `density` to ~0.0045 and `length_px` to 7 so the rain veil is visible behind the glass."
+    },
+    {
+      "id": "C3-4",
+      "area": "composition",
+      "severity": "major",
+      "description": "key_0, whole surround: the aperture covers only ~49 % of the frame and everything outside the timber frame is a near-featureless dark field — the only interior shape is the sill board at the bottom, so the left, right and top margins are dead space and the warm lamp light barely registers as a room.",
+      "fix_hint": "Layer `sill` (interior_silhouettes): add a second silhouette at the left or right frame edge (e.g. a curtain/beam shape in region [0, 60, 44, 270], `hull` color_index 0, rim_ramp `hull` rim_index 3) to balance the aperture offset; layer `lamp_glow` (light_spill): raise `strength` from 0.75 to ~0.9 and `falloff_px` to ~36 so warm timber value structure extends into the surround."
+    },
+    {
+      "id": "C3-5",
+      "area": "pixel",
+      "severity": "minor",
+      "description": "key_3 and key_7, upper third of the pane: the sky shows regular horizontal stripes every few rows across the full width — the gradient dither reads as banding lines rather than texture, and it is visible even at contact.png thumbnail size.",
+      "fix_hint": "Layer `night_sky` (sky_gradient): widen `stops` from [0.1, 0.75] toward [0.0, 1.0] so each band is taller, and lower the scene `dither_strength` from 0.28 to ~0.20."
+    },
+    {
+      "id": "C3-6",
+      "area": "pixel",
+      "severity": "minor",
+      "description": "key_5, right third: the interior of each beam is filled with a dense mottled stipple rather than clean stepped bands, and the beams stop with a hard, flat cut around y~160 where they cross the ridge, leaving a visible horizontal edge on an otherwise soft element.",
+      "fix_hint": "Layer `moon_break` (light_shafts): raise `steps` from 3 to 4 for cleaner stepped falloff across `width_px`, and shorten `length_px` from 120 to ~100 so the taper ends above the ridge crest instead of being clipped on it."
+    }
+  ],
+  "verdict": "revise",
+  "round": 3,
+  "computed_pass": false,
+  "session_id": "a3159581-1509-4394-af51-65311698f410"
+}

@@ -80,8 +80,26 @@ DoD evidence (`scratchpad/accept`, prompt "night shift in an orbital observatory
   **WAITING_QUOTA verified for real** three times (subscription limits), each resuming from the right stage with `lw run` (exit code 4 while parked).
   Roles exercised against the real CLI: spec_writer, scene_author, scene_reviser, critic, metadata_writer.
   **ideator** (2026-09-21, `uv run lw ideas --n 6 --json`, 52 s): six concepts, every one with a valid canonical `dedup_text`, none dropped by the similarity filter — e.g. "a forest fire lookout tower at blue hour, fog pouring over ridge after ridge", "a cave mouth behind a thin waterfall", "a boathouse doorway on a still lake at golden hour", "a tent flap open on a heather moor". Evidence: docs/evidence/m5_ideas_real.json.
-Deviation from the DoD, logged: the DoD asks for **3 different prompts**; one completed. Each full run costs ~45 min of subscription time and this session hit the usage limit repeatedly (which is itself how WAITING_QUOTA got verified). One end-to-end run plus the fake-CLI suite covering every branch is the closest verifiable equivalent; a second and third prompt are cheap to run later with `lw new`.
-Not verified automatically: whether the authored scene is good — the critic said no (overall 6), which is the honest answer and is why the job carries `critic_unresolved`.
+  **acceptance run 2** (2026-09-21, 49 min, "rain on the window of a small mountain hut at night, for sleep"): completed to AWAITING_APPROVAL. Purpose **sleep** — a different loudness target and motion band from run 1 — and a completely different effect set: `rain_streaks`, `glass_droplets`, `fog_band` ×2, `light_shafts`, `silhouette_band` ×2, `light_spill`, `interior_silhouettes`. CHECK 14/14, audio QC 11/11, title "Mountain Hut Window in the Rain · 8 Hours Sleep Ambience (Pixel Art)". Critique rounds 1–3 all overall 6 → `critic_unresolved`. Evidence: docs/evidence/m4_accept2_*.
+  **acceptance run 3** (2026-09-21): a deliberate near-duplicate of run 2, to exercise `dedup_judge` against the real CLI — see M5.
+
+**The headline finding of the acceptance runs.** Both completed runs produced *structurally correct*
+videos — seamless loop, all 14 visual checks, all 11 audio checks, valid metadata, a real 4K file —
+and both were judged **overall 6 by the critic in every one of the three rounds**, so both reached
+the gate with `critic_unresolved`. Reading run 2's contact sheet myself, the critic is right and
+specific: `light_shafts` render as huge saturated diagonal streaks across the whole window in a
+*sleep* scene, the rain the concept is named after is barely visible, the ridge is one flat pale
+mass, and the aperture covers only ~49 % of the frame. Three reviser rounds fixed none of it.
+
+So the system reliably produces videos that are *correct*; it does not yet reliably produce videos
+that are *good*. The machinery that would close the gap is the same one that took the golden scene
+from 6 to 8 in M2: someone reading the critic's concrete fix hints and acting on them. Worth trying
+next — attach the offending preview crops to the reviser's prompt, raise its budget, or fold these
+two runs' failure patterns into SCENE_AUTHORING §4 (a post effect overpowering a calm scene; the
+named subject of a concept not actually being visible).
+
+Not verified automatically: whether an authored scene is beautiful — the critic said no twice, which
+is the honest answer.
 
 ## M3 — Audio engine        status: done (2026-09-19)
 DoD: 8 h golden audio renders streaming < 1 GB RSS; all §8.5 checks pass.

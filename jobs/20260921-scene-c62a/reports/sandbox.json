@@ -1,0 +1,44 @@
+{
+  "last": {
+    "role": "scene_author",
+    "clean": true,
+    "mode": "git",
+    "violations": [],
+    "restored": [],
+    "unrestorable": [],
+    "foreign": [],
+    "checked_at": "2026-09-21T20:55:37Z"
+  },
+  "history": [
+    {
+      "role": "spec_writer",
+      "clean": true,
+      "mode": "git",
+      "violations": [],
+      "restored": [],
+      "unrestorable": [],
+      "foreign": [],
+      "checked_at": "2026-09-21T17:30:20Z"
+    },
+    {
+      "role": "spec_writer",
+      "clean": true,
+      "mode": "git",
+      "violations": [],
+      "restored": [],
+      "unrestorable": [],
+      "foreign": [],
+      "checked_at": "2026-09-21T20:44:39Z"
+    },
+    {
+      "role": "scene_author",
+      "clean": true,
+      "mode": "git",
+      "violations": [],
+      "restored": [],
+      "unrestorable": [],
+      "foreign": [],
+      "checked_at": "2026-09-21T20:55:37Z"
+    }
+  ]
+}

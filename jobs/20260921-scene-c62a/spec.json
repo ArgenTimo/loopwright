@@ -1,0 +1,51 @@
+{
+  "spec_version": "1",
+  "slug": "dragon-glide-moonlit-valley",
+  "purpose": "relax",
+  "concept": "A high overhead view of a moonlit forested valley, holding on a lone gliding dragon while the land slides past far below. Low cloud banks drift across the view and swallow the silhouette for a while before letting it out again.",
+  "viewpoint": "overhead aerial view following a flying dragon",
+  "setting": "forested highland valley",
+  "time_of_day": "moonlit night",
+  "weather": "drifting cloud banks",
+  "mood": ["drifting", "wide", "calm"],
+  "duration_hours": 8,
+  "seed": 774312,
+  "render": {"base_w": 480, "base_h": 270, "scale": 8, "fps": 12, "loop_seconds": 120, "dither_strength": 0.3},
+  "aperture": {"shape": "none", "bbox": null, "corner_radius": 0},
+  "palette": {
+    "name": "moonlit-valley",
+    "ramps": {
+      "sky":    ["#121a2e", "#1a2540", "#233054", "#2d3d68"],
+      "hull":   ["#10131f", "#1a1f2e", "#282f42", "#3b4358"],
+      "forest": ["#0b1418", "#132026", "#1b2f33", "#264246", "#33585a"],
+      "shade":  ["#070912", "#0d1120", "#151a2c"],
+      "city":   ["#7a4420", "#c9803a", "#f6cf92"],
+      "fog":    ["#26304a", "#3a4668", "#556489", "#8f9cbd"],
+      "star":   ["#4a5675", "#8f9dbe", "#dfe6f7"]
+    }
+  },
+  "layers_plan": [
+    {"name": "valley_haze", "stack": "EXTERIOR_FAR", "effect": "sky_gradient", "role": "static", "note": "ramp sky (effect default); stops light at the top edge, dark at the bottom, so the air ahead of the dragon reads hazier than the ground under it; dithered base for the whole frame (no aperture, shape=none)"},
+    {"name": "ridge_far", "stack": "EXTERIOR_FAR", "effect": "silhouette_band", "role": "secondary", "note": "ramp hull (effect default), profile mountains, upper band with y_bottom clipping, tile_w 960, cycles 1, direction left — the far ridge line crawling past"},
+    {"name": "forest_mid", "stack": "EXTERIOR_MID", "effect": "silhouette_band", "role": "primary", "note": "ramp forest (instead of the default hull), profile forest, edge_index 4 for a 1 px moonlit canopy edge, tile_w 720, cycles 2, direction left — the main landscape sliding beneath the dragon"},
+    {"name": "hamlet_lights", "stack": "EXTERIOR_MID", "effect": "point_lights", "role": "micro", "note": "ramp city (effect default) — the warm accent, under 5% of pixels; attach_to forest_mid so the settlement lights ride the band and scroll with it; count ~14, flicker_cycles 3, blink_fraction 0.1"},
+    {"name": "canopy_near", "stack": "EXTERIOR_MID", "effect": "silhouette_band", "role": "secondary", "note": "ramp forest (instead of the default hull), color_index 0 darkest, profile forest, lower band, tile_w 640, cycles 3, direction left — nearer, faster parallax plane"},
+    {"name": "dragon_shadow", "stack": "EXTERIOR_MID", "effect": "moving_silhouette", "role": "micro", "note": "ramp shade (instead of the default hull), color_index 1; same inline dragon sprite at scale 1, offset down-right of the dragon onto the canopy; path sine, start == end (holds position), amplitude_px 3, sine_cycles 4, schedule_count 1, duration_frames 1440 (= N), min_gap_frames 0"},
+    {"name": "dragon", "stack": "EXTERIOR_MID", "effect": "moving_silhouette", "role": "primary", "note": "the focal element: sprite is a dragon silhouette registered inline in setup (~30x18 px, faces right), scale 2, ramp shade (instead of the default hull), color_index 0; placed near the left third at about (168, 104); path sine with start == end so it holds position while the land scrolls, amplitude_px 5, sine_cycles 3 for a slow glide bob, schedule_count 1, duration_frames 1440 (= N), min_gap_frames 0 so it is present for the whole loop"},
+    {"name": "cloud_deck", "stack": "EXTERIOR_NEAR", "effect": "fog_band", "role": "primary", "note": "ramp fog (effect default), y_range covering most of the frame, scale 2.0, density 0.55, steps 3, drift_cycles 2 — dense banks pass over the dragon twice per loop and hide it for a while"},
+    {"name": "cloud_wisps", "stack": "EXTERIOR_NEAR", "effect": "fog_band", "role": "secondary", "note": "ramp fog (effect default), scale 0.5, density 0.3, steps 2, drift_cycles 3, offset y_range — thin faster shreds between the banks"},
+    {"name": "high_motes", "stack": "EXTERIOR_NEAR", "effect": "particles", "role": "micro", "note": "ramp star (effect default), kind drift, count 40, speed_cycles 3, speed_spread 3, wobble_px 2, wobble_cycles 4, size 1 — sparse flecks streaming past to keep the sense of forward flight"},
+    {"name": "vignette", "stack": "POST", "effect": "vignette", "role": "static", "note": "strength 0.3, ellipse — darkens the corners so the dragon holds the eye"}
+  ],
+  "audio": {
+    "target_lufs": -17.0,
+    "layers": [
+      {"name": "wind_aloft", "kind": "bed", "description": "filtered brown noise, steady high-altitude air stream, rolled off above 8 kHz, slow LFO swell"},
+      {"name": "cloud_gusts", "kind": "texture", "description": "granular airy gusts from wind and air grains, long overlapping grains, swelling as the banks pass"},
+      {"name": "valley_hush", "kind": "texture", "description": "very quiet granular water and wind wash from the valley far below, low-passed and narrow"},
+      {"name": "wing_beats", "kind": "events", "description": "rare soft low leathery wing-beat whooshes, pitch and gain varied, wide gaps, never rhythmic"}
+    ]
+  },
+  "dedup_text": "purpose=relax; viewpoint=overhead aerial view following a flying dragon; setting=forested highland valley; primary_motion=landscape scrolling beneath a held silhouette; weather=drifting cloud banks; time=moonlit night; soundscape=high altitude wind, passing cloud gusts, rare soft wing beats",
+  "publish": null
+}

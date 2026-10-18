@@ -1,0 +1,186 @@
+{
+  "spec_version": "1",
+  "slug": "ring-plane-observatory-night-shift",
+  "purpose": "focus",
+  "concept": "Night shift in a small orbital observatory parked out in the ring plane of a gas giant. Through the instrument bay porthole the ringed planet turns quietly while ice grains drift past the glass and marker lights glow along the antenna truss below.",
+  "viewpoint": "observatory instrument bay porthole",
+  "setting": "outer ring plane of a gas giant",
+  "time_of_day": "station night shift",
+  "weather": null,
+  "mood": [
+    "quiet",
+    "precise",
+    "vast"
+  ],
+  "duration_hours": 8,
+  "seed": 771403,
+  "render": {
+    "base_w": 480,
+    "base_h": 270,
+    "scale": 8,
+    "fps": 12,
+    "loop_seconds": 120,
+    "dither_strength": 0.25
+  },
+  "aperture": {
+    "shape": "rounded_rect",
+    "bbox": [
+      104,
+      12,
+      424,
+      244
+    ],
+    "corner_radius": 84
+  },
+  "palette": {
+    "name": "ring-plane-nightshift",
+    "ramps": {
+      "sky": [
+        "#0a0a16",
+        "#0f1326",
+        "#161d38",
+        "#1f2a4c"
+      ],
+      "star": [
+        "#5b6699",
+        "#9fa9d6",
+        "#e8ecff"
+      ],
+      "planet_night": [
+        "#171a2f",
+        "#232a48",
+        "#36406e"
+      ],
+      "planet_day": [
+        "#3b3560",
+        "#6b5a86",
+        "#a98aa0",
+        "#e8d4b4"
+      ],
+      "city": [
+        "#8a4a2a",
+        "#d98b3c",
+        "#ffd9a0"
+      ],
+      "hull": [
+        "#0b0c14",
+        "#151827",
+        "#242940",
+        "#3a4160"
+      ],
+      "led": [
+        "#14322f",
+        "#2f8f86",
+        "#a8e8dc"
+      ]
+    }
+  },
+  "layers_plan": [
+    {
+      "name": "deep_space",
+      "stack": "EXTERIOR_FAR",
+      "effect": "sky_gradient",
+      "role": "static",
+      "note": "default ramp sky (deep space, violet-blue); stops about [0.0, 0.7], dithered, no drift"
+    },
+    {
+      "name": "stars",
+      "stack": "EXTERIOR_FAR",
+      "effect": "starfield",
+      "role": "micro",
+      "note": "default ramp star; density ~0.0022, twinkle_cycles 4, twinkle_depth 0.5, bright_fraction 0.06"
+    },
+    {
+      "name": "ringed_giant",
+      "stack": "EXTERIOR_MID",
+      "effect": "celestial_body",
+      "role": "secondary",
+      "note": "focal element, center ~(214, 108), radius ~56 (~15% of the aperture, on the left third); rings true, bands 7, rotation_cycles 1, illumination ~0.5, terminator_angle_deg ~145, atmosphere_rim true, city_lights false; default ramps ramp_day=planet_day, ramp_night=planet_night, ring_ramp=planet_night, city_ramp=city"
+    },
+    {
+      "name": "relay_probe",
+      "stack": "EXTERIOR_MID",
+      "effect": "moving_silhouette",
+      "role": "secondary",
+      "note": "default ramp hull, color_index 1; sprite satellite_small, line from ~(444, 28) to ~(92, 46) clear above the planet; schedule_count 1, duration_frames 660, min_gap_frames 720 (fits N=1440)"
+    },
+    {
+      "name": "truss",
+      "stack": "EXTERIOR_MID",
+      "effect": "silhouette_band",
+      "role": "static",
+      "note": "default ramp hull, color_index 1 with edge_index 3 rim; profile city reads as the station antenna farm; y_base ~204, height ~22, y_bottom 244, cycles 0 (static), tile_w 640, region = aperture box lower part"
+    },
+    {
+      "name": "truss_lights",
+      "stack": "EXTERIOR_MID",
+      "effect": "point_lights",
+      "role": "micro",
+      "note": "default ramp city, the single warm accent (<5% of pixels); attach_to truss, count ~14, size 1, glow_rings 1, flicker_cycles 3, blink_fraction 0.1"
+    },
+    {
+      "name": "ice_drift",
+      "stack": "EXTERIOR_NEAR",
+      "effect": "particles",
+      "role": "primary",
+      "note": "default ramp star; kind drift, count ~26, speed_cycles 1 with speed_spread 3 for depth, size 1, glow_rings 1, wobble_px 2, wobble_cycles 3, region = aperture box"
+    },
+    {
+      "name": "porthole",
+      "stack": "INTERIOR",
+      "effect": "aperture_frame",
+      "role": "static",
+      "note": "default ramp hull; thickness 12, bevel_steps 3, rivets true, rivet_spacing 28, rivet_size 2"
+    },
+    {
+      "name": "hull_glow",
+      "stack": "INTERIOR",
+      "effect": "light_spill",
+      "role": "static",
+      "note": "ramp left null so the spill paints the default hull_ramp=hull; source_layer ringed_giant, strength ~0.55, falloff_px 28, steps 3, inner_px 12 (= frame thickness), pulse_cycles 0"
+    },
+    {
+      "name": "scope_yoke",
+      "stack": "INTERIOR",
+      "effect": "interior_silhouettes",
+      "role": "static",
+      "note": "default ramp hull, color_index 0; preset console_edge, region ~[0, 148, 136, 270] — dark instrument rack balancing the right-offset aperture; passes rim_ramp=planet_day (default is none), rim_index -1, rim_px 1 for planet light on the top edge"
+    },
+    {
+      "name": "status_leds",
+      "stack": "INTERIOR",
+      "effect": "indicator_leds",
+      "role": "secondary",
+      "note": "default ramp led; count 5, size 2, mode breathe, blink_cycles [2, 3, 4], region ~[300, 250, 400, 264] on the hull below the porthole"
+    },
+    {
+      "name": "vignette",
+      "stack": "POST",
+      "effect": "vignette",
+      "role": "static",
+      "note": "strength 0.3, ellipse"
+    }
+  ],
+  "audio": {
+    "target_lufs": -17.0,
+    "layers": [
+      {
+        "name": "coolant_flow",
+        "kind": "bed",
+        "description": "filtered brown noise, slow coolant and air circulation in the instrument bay, rolled off above ~1 kHz with a very slow level drift"
+      },
+      {
+        "name": "mount_whir",
+        "kind": "texture",
+        "description": "granular low machine hum of the telescope tracking mount, long grains with a small pitch range so it never repeats audibly"
+      },
+      {
+        "name": "hull_ticks",
+        "kind": "events",
+        "description": "rare soft metallic ticks and quiet hull creaks as the structure cools, about 1 per minute with long gaps, well under the bed"
+      }
+    ]
+  },
+  "dedup_text": "purpose=focus; viewpoint=observatory instrument bay porthole; setting=outer ring plane of a gas giant; primary_motion=slow ice grain drift past the porthole; weather=none; time=station night shift; soundscape=coolant flow hum, tracking mount whir, rare hull ticks",
+  "publish": null
+}

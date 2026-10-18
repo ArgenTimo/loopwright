@@ -1,0 +1,13 @@
+{
+  "rejected": false,
+  "reason": "",
+  "nearest_slug": null,
+  "score": null,
+  "judged": false,
+  "neighbours": [],
+  "rule": "pass",
+  "embedder": "st:sentence-transformers/all-MiniLM-L6-v2",
+  "reject_threshold": 0.85,
+  "review_threshold": 0.75,
+  "registered_slug": "dragon-glide-moonlit-valley"
+}

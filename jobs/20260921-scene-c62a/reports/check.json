@@ -1,0 +1,395 @@
+{
+  "kind": "visual",
+  "passed": true,
+  "checks": [
+    {
+      "id": "V1",
+      "name": "spec valid",
+      "passed": true,
+      "warning": false,
+      "value": 0,
+      "threshold": 0,
+      "details": {
+        "slug": "dragon-glide-moonlit-valley",
+        "n": 1440,
+        "purpose": "relax"
+      },
+      "fix_hint": null,
+      "duration_s": 0.0004
+    },
+    {
+      "id": "V2",
+      "name": "static safety",
+      "passed": true,
+      "warning": false,
+      "value": 0,
+      "threshold": 0,
+      "details": {
+        "violations": []
+      },
+      "fix_hint": null,
+      "duration_s": 0.0015
+    },
+    {
+      "id": "V3",
+      "name": "build",
+      "passed": true,
+      "warning": false,
+      "value": 10,
+      "threshold": 3,
+      "details": {
+        "layers": [
+          {
+            "name": "valley_haze",
+            "stack": "EXTERIOR_FAR"
+          },
+          {
+            "name": "ridge_far",
+            "stack": "EXTERIOR_FAR"
+          },
+          {
+            "name": "forest_mid",
+            "stack": "EXTERIOR_MID"
+          },
+          {
+            "name": "hamlet_lights",
+            "stack": "EXTERIOR_MID"
+          },
+          {
+            "name": "canopy_near",
+            "stack": "EXTERIOR_MID"
+          },
+          {
+            "name": "dragon_shadow",
+            "stack": "EXTERIOR_MID"
+          },
+          {
+            "name": "dragon",
+            "stack": "EXTERIOR_MID"
+          },
+          {
+            "name": "cloud_deck",
+            "stack": "EXTERIOR_NEAR"
+          },
+          {
+            "name": "cloud_wisps",
+            "stack": "EXTERIOR_NEAR"
+          },
+          {
+            "name": "high_motes",
+            "stack": "EXTERIOR_NEAR"
+          }
+        ],
+        "posts": [
+          "vignette"
+        ]
+      },
+      "fix_hint": null,
+      "duration_s": 0.0565
+    },
+    {
+      "id": "V4",
+      "name": "local effects",
+      "passed": true,
+      "warning": false,
+      "value": "none",
+      "threshold": 0,
+      "details": {
+        "classes": {}
+      },
+      "fix_hint": null,
+      "duration_s": 0.0001
+    },
+    {
+      "id": "V5",
+      "name": "determinism",
+      "passed": true,
+      "warning": false,
+      "value": 1,
+      "threshold": 1,
+      "details": {
+        "frame": 137,
+        "processes": 2
+      },
+      "fix_hint": null,
+      "duration_s": 0.9885
+    },
+    {
+      "id": "V6",
+      "name": "closure",
+      "passed": true,
+      "warning": false,
+      "value": 0,
+      "threshold": 0,
+      "details": {
+        "pixels_differ": {
+          "valley_haze": 0,
+          "ridge_far": 0,
+          "forest_mid": 0,
+          "hamlet_lights": 0,
+          "canopy_near": 0,
+          "dragon_shadow": 0,
+          "dragon": 0,
+          "cloud_deck": 0,
+          "cloud_wisps": 0,
+          "high_motes": 0,
+          "vignette": 0
+        }
+      },
+      "fix_hint": null,
+      "duration_s": 0.3323
+    },
+    {
+      "id": "V7",
+      "name": "seam",
+      "passed": true,
+      "warning": false,
+      "value": 1.1588946774676214,
+      "threshold": 1.5,
+      "details": {
+        "seam_diff": 0.0016223198035731912,
+        "median_pair_diff": 0.0013998854556120932,
+        "max_pair_diff": 0.0016658989479765296,
+        "pairs": 64
+      },
+      "fix_hint": null,
+      "duration_s": 4.1128
+    },
+    {
+      "id": "V8",
+      "name": "motion calm",
+      "passed": true,
+      "warning": false,
+      "value": 0.001385274697895511,
+      "threshold": "[1e-06, 0.00254]",
+      "details": {
+        "purpose": "relax",
+        "pairs": 64,
+        "max_pair_diff": 0.0016658989479765296,
+        "band": [
+          1e-06,
+          0.00254
+        ]
+      },
+      "fix_hint": null,
+      "duration_s": 0.0045
+    },
+    {
+      "id": "V9",
+      "name": "photosensitivity",
+      "passed": true,
+      "warning": false,
+      "value": 0.0008101851851851852,
+      "threshold": 0.05,
+      "details": {
+        "max_pixel_frac": 0.0008101851851851852,
+        "max_pixel_frac_frame": 1175,
+        "max_flashes_per_s": 0.0,
+        "max_flashes_window_start": 0,
+        "window_frames": 6,
+        "windows": 16
+      },
+      "fix_hint": null,
+      "duration_s": 2.0303
+    },
+    {
+      "id": "V10",
+      "name": "palette",
+      "passed": true,
+      "warning": false,
+      "value": 26,
+      "threshold": 32,
+      "details": {
+        "unique_colors": 26,
+        "non_palette_frames": [],
+        "frames": [
+          0,
+          90,
+          180,
+          270,
+          360,
+          450,
+          540,
+          630,
+          720,
+          810,
+          900,
+          990,
+          1080,
+          1170,
+          1260,
+          1350
+        ]
+      },
+      "fix_hint": null,
+      "duration_s": 1.0551
+    },
+    {
+      "id": "V11",
+      "name": "degenerate frames",
+      "passed": true,
+      "warning": false,
+      "value": 0,
+      "threshold": "std>=0.01, top<=0.9",
+      "details": {
+        "frames": [
+          {
+            "frame": 0,
+            "lum_std": 0.05898,
+            "top_color_frac": 0.2394
+          },
+          {
+            "frame": 90,
+            "lum_std": 0.0562,
+            "top_color_frac": 0.2662
+          },
+          {
+            "frame": 180,
+            "lum_std": 0.05699,
+            "top_color_frac": 0.2495
+          },
+          {
+            "frame": 270,
+            "lum_std": 0.05765,
+            "top_color_frac": 0.2372
+          },
+          {
+            "frame": 360,
+            "lum_std": 0.06323,
+            "top_color_frac": 0.1708
+          },
+          {
+            "frame": 450,
+            "lum_std": 0.06674,
+            "top_color_frac": 0.1707
+          },
+          {
+            "frame": 540,
+            "lum_std": 0.06826,
+            "top_color_frac": 0.1715
+          },
+          {
+            "frame": 630,
+            "lum_std": 0.06856,
+            "top_color_frac": 0.1681
+          },
+          {
+            "frame": 720,
+            "lum_std": 0.06892,
+            "top_color_frac": 0.1678
+          },
+          {
+            "frame": 810,
+            "lum_std": 0.06876,
+            "top_color_frac": 0.1685
+          },
+          {
+            "frame": 900,
+            "lum_std": 0.06471,
+            "top_color_frac": 0.1758
+          },
+          {
+            "frame": 990,
+            "lum_std": 0.0628,
+            "top_color_frac": 0.2098
+          },
+          {
+            "frame": 1080,
+            "lum_std": 0.06153,
+            "top_color_frac": 0.2163
+          },
+          {
+            "frame": 1170,
+            "lum_std": 0.06007,
+            "top_color_frac": 0.2234
+          },
+          {
+            "frame": 1260,
+            "lum_std": 0.05973,
+            "top_color_frac": 0.2153
+          },
+          {
+            "frame": 1350,
+            "lum_std": 0.06108,
+            "top_color_frac": 0.1968
+          }
+        ],
+        "min_lum_std": 0.0562,
+        "max_top_color_frac": 0.2662
+      },
+      "fix_hint": null,
+      "duration_s": 1.0341
+    },
+    {
+      "id": "V12",
+      "name": "focal readability",
+      "passed": true,
+      "warning": true,
+      "value": 0.0923880934715271,
+      "threshold": 0.2,
+      "details": {
+        "thumb_size": [
+          320,
+          180
+        ],
+        "max_block_std": 0.0923880934715271,
+        "max_block_xy": [
+          168,
+          64
+        ],
+        "mean_block_std": 0.023820770904421806
+      },
+      "fix_hint": "no high-contrast focal region at thumbnail scale (max block std 0.092 < 0.2); add a bright/dark focal element",
+      "duration_s": 0.0007
+    },
+    {
+      "id": "V13",
+      "name": "performance",
+      "passed": true,
+      "warning": false,
+      "value": 31.32,
+      "threshold": 120.0,
+      "details": {
+        "mean_ms": 31.32,
+        "frames": 12,
+        "base_size": [
+          480,
+          270
+        ],
+        "per_item_median_ms": {
+          "valley_haze": 0.032,
+          "ridge_far": 1.874,
+          "forest_mid": 2.141,
+          "hamlet_lights": 0.104,
+          "canopy_near": 1.921,
+          "dragon_shadow": 0.081,
+          "dragon": 0.147,
+          "cloud_deck": 3.203,
+          "cloud_wisps": 4.071,
+          "high_motes": 0.078,
+          "vignette": 3.58
+        }
+      },
+      "fix_hint": null,
+      "duration_s": 0.6337
+    },
+    {
+      "id": "V14",
+      "name": "sandbox",
+      "passed": true,
+      "warning": false,
+      "value": "not_checked",
+      "threshold": "only jobs/<id>/ and assets/audio/ changed",
+      "details": {
+        "note": "path verification is done by the pipeline after each LLM call"
+      },
+      "fix_hint": null,
+      "duration_s": 0.0
+    }
+  ],
+  "engine_api_version": "1.0",
+  "git_sha": "eae84d032c837eb337f743a4b78f938f247e6938",
+  "created_at": "2026-09-21T20:52:28+00:00",
+  "job_id": "20260921-scene-c62a",
+  "summary": "14/14 passed; warnings: V12"
+}
